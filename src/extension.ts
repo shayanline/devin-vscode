@@ -18,6 +18,19 @@ let manager: ChatManager | undefined;
 let working: ChangeTracker | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
+  if (manager) {
+    return;
+  }
+  if (vscode.workspace.isTrusted === false) {
+    const sub = vscode.workspace.onDidGrantWorkspaceTrust?.(() => {
+      sub?.dispose();
+      activate(context);
+    });
+    if (sub) {
+      context.subscriptions.push(sub);
+    }
+    return;
+  }
   const output = vscode.window.createOutputChannel("Devin");
   // Clean up anything left stranded by a previous crash or force-quit before we
   // start fresh: orphaned `devin acp` agents (ppid == 1), and session lock

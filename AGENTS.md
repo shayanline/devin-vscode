@@ -244,7 +244,7 @@ place.
   helpers, tokens, and patterns before adding new ones. Study a neighbouring file
   before writing a new one.
 - **Never assume a library exists.** Check `package.json` first. The runtime
-  dependencies are `markdown-it`, `highlight.js`, and `mermaid`, nothing else.
+  dependencies are `markdown-it`, `highlight.js`, `katex`, and `mermaid`, nothing else.
 - **Readable names over comments.** Add a comment only when the code breaks a
   pattern or the data path is not obvious. Do not add or remove comments
   otherwise.

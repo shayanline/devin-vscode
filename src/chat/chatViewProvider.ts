@@ -54,7 +54,9 @@ import {
   writeJson
 } from "./messageState";
 import { StatusBar } from "../ui/statusBar";
+import { affectsTypographyConfiguration, readTypography, typographyStyleTag } from "../ui/typography";
 import { checkHealth, CliHealth, loginShellEnv } from "../cli/locate";
+import { readMachineSetting } from "../cli/machineConfig";
 import { cachedFamilies, familyOf, listModelFamilies, ModelFamily } from "../cli/models";
 import { fusionIdentity, fusionModelKey, modelIdentity } from "../cli/modelId";
 import { lockOwner, removeLock } from "../cli/sessionLocks";
@@ -527,7 +529,7 @@ export class ChatController implements AcpHost {
       // changed in the Settings editor applies to an open chat straight away
       // instead of waiting for the next session event.
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration("devin")) this.postCapabilities();
+        if (e.affectsConfiguration("devin") || affectsTypographyConfiguration(e)) this.postCapabilities();
       })
     );
   }
@@ -2077,7 +2079,7 @@ export class ChatController implements AcpHost {
 
   private async runHealthCheck(): Promise<void> {
     const startedAt = Date.now();
-    const setting = this.cfg().get<string>("cliPath", "devin") || "devin";
+    const setting = readMachineSetting<string>("cliPath", "devin") || "devin";
     this.health = await checkHealth(setting);
     this.resolvedCli = this.health.path || "devin";
     this.env = await loginShellEnv();
@@ -2125,7 +2127,7 @@ export class ChatController implements AcpHost {
   // --- Session management --------------------------------------------------
 
   private extraArgs(): string[] {
-    const v = this.cfg().get<string[]>("extraArgs", []);
+    const v = readMachineSetting<string[]>("extraArgs", []);
     return Array.isArray(v) ? v.map(String) : [];
   }
 
@@ -2138,11 +2140,11 @@ export class ChatController implements AcpHost {
   // its own login shell, so handing it a whole cached environment would put a
   // stale copy of that shell's own variables back over it.
   private configuredEnv(): Record<string, string> {
-    const extra = this.cfg().get<Record<string, string>>("env", {}) || {};
+    const extra = readMachineSetting<Record<string, string>>("env", {}) || {};
     // `devin acp` has no --sandbox flag: the env var is the only way in, which is
     // why the sandbox rows in the settings panel did nothing on their own. Set
     // before `devin.env` so an explicit DEVIN_SANDBOX there still wins.
-    const sandbox: Record<string, string> = this.cfg().get<boolean>("sandbox", false) ? { DEVIN_SANDBOX: "1" } : {};
+    const sandbox: Record<string, string> = readMachineSetting<boolean>("sandbox", false) ? { DEVIN_SANDBOX: "1" } : {};
     return { ...sandbox, ...extra };
   }
 
@@ -3892,7 +3894,7 @@ export class ChatController implements AcpHost {
     // permission for.
     const live = this.active();
     if (this.pendingModelConfig && this.pendingModelConfig.rt === live) return;
-    const mode = live?.mode || this.currentMode || this.cfg().get<string>("defaultMode", DEFAULT_MODE);
+    const mode = live?.mode || this.currentMode || readMachineSetting<string>("defaultMode", DEFAULT_MODE);
     const model = live?.model || this.currentModel || this.cfg().get<string>("defaultModel", "");
     const options = live?.configOptions;
     const thought = thoughtOption(options);
@@ -3915,7 +3917,7 @@ export class ChatController implements AcpHost {
   }
 
   private async applyDefaults(rt: Runtime, res: NewSessionResult): Promise<void> {
-    const mode = this.cfg().get<string>("defaultMode", DEFAULT_MODE);
+    const mode = readMachineSetting<string>("defaultMode", DEFAULT_MODE);
     const model = this.cfg().get<string>("defaultModel", "");
     const thoughtLevel = this.cfg().get<string>("defaultThoughtLevel", "");
     const speed = this.cfg().get<string>("defaultSpeed", "");
@@ -3985,7 +3987,7 @@ export class ChatController implements AcpHost {
     // write can fail (e.g. no workspace open) and that must never be what stops
     // the mode reaching the agent.
     try {
-      await this.cfg().update("defaultMode", mode, vscode.ConfigurationTarget.Workspace);
+      await this.cfg().update("defaultMode", mode, vscode.ConfigurationTarget.Global);
     } catch (err) {
       this.log(`[set-mode-persist-failed] ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -6265,6 +6267,11 @@ export class ChatController implements AcpHost {
     }
   }
 
+  private typographyScope(): vscode.Uri | undefined {
+    const cwd = this.active()?.cwd;
+    return cwd ? vscode.Uri.file(cwd) : vscode.workspace.workspaceFolders?.[0]?.uri;
+  }
+
   // Tell the webview which optional features are available/enabled so it can
   // gate edit-in-place, checkpoints, and undo.
   private postCapabilities(): void {
@@ -6290,7 +6297,8 @@ export class ChatController implements AcpHost {
       panelSide: this.cfg().get<string>("sessionsPanel.side", "right"),
       sendWhileWorking: this.cfg().get<string>("sendWhileWorking", "steer"),
       surface: this.kind,
-      sessionList: this.sessionListCaps()
+      sessionList: this.sessionListCaps(),
+      typography: readTypography(this.typographyScope())
     });
   }
 
@@ -6969,6 +6977,7 @@ export class ChatController implements AcpHost {
     const nonce = getNonce();
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview.js"));
     const mermaidUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "dist", "mermaid.js"));
+    const katexStyleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "dist", "katex.css"));
     const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "media", "main.css"));
     const codiconUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this.context.extensionUri, "media", "codicon", "codicon.css")
@@ -7002,7 +7011,9 @@ export class ChatController implements AcpHost {
   <meta http-equiv="Content-Security-Policy" content="${csp}" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link href="${codiconUri}" rel="stylesheet" />
+  <link href="${katexStyleUri}" rel="stylesheet" />
   <link href="${styleUri}" rel="stylesheet" />
+  ${typographyStyleTag(this.typographyScope())}
   <title>Devin</title>
 </head>
 <body data-logo="${logoUri}" data-model-icons="${modelIcons}" data-mermaid-src="${mermaidUri}" data-nonce="${nonce}" data-surface="${this.kind}">

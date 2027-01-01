@@ -52,11 +52,15 @@ const Disposable = { from: (...items) => ({ dispose: () => items.forEach((i) => 
 
 const commands = {
   registered: new Map(),
+  executed: [],
   registerCommand(id, fn) {
     commands.registered.set(id, fn);
     return { dispose: () => commands.registered.delete(id) };
   },
-  executeCommand: async () => undefined
+  executeCommand: async (id, ...args) => {
+    commands.executed.push([id, ...args]);
+    return undefined;
+  }
 };
 
 // Enough of `workspace.fs` for the working set to be written and read back, which
@@ -174,8 +178,38 @@ const languages = {
     : [...languages.diagnostics].map(([p, list]) => [Uri.file(p), list]))
 };
 
-workspace.getConfiguration = () => ({
-  get: (_key, fallback) => (globalThis.__dvConfig && _key in globalThis.__dvConfig ? globalThis.__dvConfig[_key] : fallback),
+workspace.getConfiguration = (section) => ({
+  get: (_key, fallback) => {
+    const ws = globalThis.__dvWorkspaceConfig;
+    const cfg = globalThis.__dvConfig;
+    const scoped = section ? `${section}.${_key}` : _key;
+    if (ws) {
+      if (scoped in ws) return ws[scoped];
+      if ((!section || section === "devin") && _key in ws) return ws[_key];
+    }
+    if (!cfg) return fallback;
+    if (scoped in cfg) return cfg[scoped];
+    if (!section || section === "devin") {
+      if (_key in cfg) return cfg[_key];
+    }
+    return fallback;
+  },
+  inspect: (_key) => {
+    const ws = globalThis.__dvWorkspaceConfig;
+    const cfg = globalThis.__dvConfig;
+    if (!cfg && !ws) return undefined;
+    const scoped = section ? `${section}.${_key}` : _key;
+    const pick = (src) => {
+      if (!src) return undefined;
+      if (scoped in src) return src[scoped];
+      if ((!section || section === "devin") && _key in src) return src[_key];
+      return undefined;
+    };
+    const globalValue = pick(cfg);
+    const workspaceValue = pick(ws);
+    if (globalValue === undefined && workspaceValue === undefined) return undefined;
+    return { key: scoped, globalValue, workspaceValue };
+  },
   update: async () => undefined
 });
 
@@ -188,6 +222,7 @@ const editorChanged = new EventEmitter();
 const selectionChanged = new EventEmitter();
 const configChanged = new EventEmitter();
 const foldersChanged = new EventEmitter();
+const trustGranted = new EventEmitter();
 const docOpened = new EventEmitter();
 const docClosed = new EventEmitter();
 const docChanged = new EventEmitter();
@@ -211,6 +246,9 @@ Object.assign(window, {
     return Promise.resolve(items).then(() => window.answer);
   },
   showOpenDialog: async () => undefined,
+  createOutputChannel: () => ({ appendLine: () => {}, dispose: () => {} }),
+  registerWebviewViewProvider: () => ({ dispose: () => {} }),
+  registerWebviewPanelSerializer: () => ({ dispose: () => {} }),
   // Enough of a chat editor panel for ChatManager: a webview the controller can
   // bind to, lifecycle events a test can inspect, and a posted list to read.
   // Every panel is kept on __dvPanels so a test can find the one it opened.
@@ -244,6 +282,7 @@ window.showInformationMessage = (m) => { window.shown.info.push(String(m)); retu
 window.__fire.editorChanged = editorChanged;
 window.__fire.selectionChanged = selectionChanged;
 window.__fire.configChanged = configChanged;
+window.__fire.trustGranted = trustGranted;
 
 Object.assign(workspace, {
   workspaceFile: undefined,
@@ -257,6 +296,7 @@ Object.assign(workspace, {
   findFiles: async () => [],
   onDidChangeConfiguration: configChanged.event,
   onDidChangeWorkspaceFolders: foldersChanged.event,
+  onDidGrantWorkspaceTrust: trustGranted.event,
   onDidOpenTextDocument: docOpened.event,
   onDidCloseTextDocument: docClosed.event,
   onDidChangeTextDocument: docChanged.event,

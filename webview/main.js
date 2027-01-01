@@ -3,6 +3,7 @@ import { EFFORT_NAMES, EFFORT_ORDER, fusionIdentity, fusionModelKey, modelIdenti
 import { singleModelPricing, fusionRolePricing, estimatedOriginalPrice, pickerPromotionEndDate } from "./modelPickerPricing";
 import { contextPercent, normalizeContextUsage, fusionUsageRoles } from "./contextUsage";
 import { acuText } from "../src/acp/usage";
+import { applyTypography } from "../src/ui/typographyStyle";
 import { createWorkingMark } from "./workingMark.js";
 
 (function () {
@@ -68,6 +69,8 @@ import { createWorkingMark } from "./workingMark.js";
 
   let body = "list"; // "list" | "thread"
   let busy = false; // whether a turn is in flight; gates edit/restore chrome
+  let uiBaseFontSize = 13;
+  const fontScale = () => uiBaseFontSize / 13;
   // A send has left the composer but its echo has not rendered yet: the welcome
   // screen must stay down across the gap, however the host's messages land.
   let pendingSend = false;
@@ -2090,10 +2093,14 @@ import { createWorkingMark } from "./workingMark.js";
       closePicker({ restoreFocus: false });
       return;
     }
-    const width = Math.min(400, Math.max(0, bx1 - bx0));
+    const scale = fontScale();
+    const prefW = Math.round(400 * scale);
+    const prefH = Math.round(400 * scale);
+    const tightW = Math.round(360 * scale);
+    const width = Math.min(prefW, Math.max(0, bx1 - bx0));
     popup.style.width = width + "px";
-    popup.classList.toggle("popup-tight", width < 360 && popup.querySelectorAll(".effort-seg").length >= 5);
-    const preferred = 400;
+    popup.classList.toggle("popup-tight", width < tightW && popup.querySelectorAll(".effort-seg").length >= 5);
+    const preferred = prefH;
     const above = anchor.top - gap - by0;
     const below = by1 - anchor.bottom - gap;
     const placeAbove = preferred <= above || above >= below;
@@ -3233,8 +3240,9 @@ import { createWorkingMark } from "./workingMark.js";
   });
 
   function autosize() {
+    const scale = fontScale();
     el.input.style.height = "auto";
-    el.input.style.height = Math.min(Math.max(el.input.scrollHeight, 52), 240) + "px";
+    el.input.style.height = Math.min(Math.max(el.input.scrollHeight, Math.round(52 * scale)), Math.round(240 * scale)) + "px";
   }
 
   // --- Scroll management ---------------------------------------------------
@@ -4738,7 +4746,11 @@ import { createWorkingMark } from "./workingMark.js";
     box.appendChild(row);
     turn.reqBody.appendChild(box);
     turn.editorEl = box;
-    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(Math.max(ta.scrollHeight, 32), 240) + "px"; };
+    const grow = () => {
+      const scale = fontScale();
+      ta.style.height = "auto";
+      ta.style.height = Math.min(Math.max(ta.scrollHeight, Math.round(32 * scale)), Math.round(240 * scale)) + "px";
+    };
     ta.addEventListener("input", grow);
     ta.addEventListener("keydown", (e) => {
       // Submitting an edit rewinds the conversation, so a candidate-confirm taken
@@ -4958,6 +4970,30 @@ import { createWorkingMark } from "./workingMark.js";
   // Mermaid is heavy (~MBs), so it ships as its own bundle and is fetched only
   // the first time a diagram actually appears. The promise is cached (even on
   // failure) so we never inject the script twice.
+  function configureMermaid(m) {
+    const dark = document.body.classList.contains("vscode-dark") ||
+      document.body.classList.contains("vscode-high-contrast");
+    const fontFamily = (caps.typography && caps.typography.fontFamily)
+      ? `${caps.typography.fontFamily}, var(--vscode-font-family, sans-serif)`
+      : "var(--dv-font-family, var(--vscode-font-family, sans-serif))";
+    try {
+      m.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: dark ? "dark" : "default",
+        fontFamily,
+        fontSize: uiBaseFontSize,
+        themeVariables: { fontSize: `${uiBaseFontSize}px` },
+        // A diagram it cannot parse must throw and clean up after itself.
+        // Left to draw its own error, it paints a bomb and "Syntax error in
+        // text" into the temporary node it hung off document.body and then
+        // leaves it there, which lands under the whole panel, outside the
+        // transcript entirely. We keep the source block instead.
+        suppressErrorRendering: true
+      });
+    } catch (e) { /* keep going */ }
+  }
+
   let mermaidPromise = null;
   function loadMermaid() {
     if (mermaidPromise) return mermaidPromise;
@@ -4971,21 +5007,7 @@ import { createWorkingMark } from "./workingMark.js";
       s.onload = () => {
         const m = window.__mermaid;
         if (!m) { reject(new Error("mermaid failed to load")); return; }
-        const dark = document.body.classList.contains("vscode-dark") ||
-          document.body.classList.contains("vscode-high-contrast");
-        try {
-          m.initialize({
-            startOnLoad: false,
-            securityLevel: "strict",
-            theme: dark ? "dark" : "default",
-            // A diagram it cannot parse must throw and clean up after itself.
-            // Left to draw its own error, it paints a bomb and "Syntax error in
-            // text" into the temporary node it hung off document.body and then
-            // leaves it there, which lands under the whole panel, outside the
-            // transcript entirely. We keep the source block instead.
-            suppressErrorRendering: true
-          });
-        } catch (e) { /* keep going */ }
+        configureMermaid(m);
         resolve(m);
       };
       s.onerror = () => reject(new Error("mermaid script error"));
@@ -4996,26 +5018,39 @@ import { createWorkingMark } from "./workingMark.js";
   // Upgrade any completed mermaid source blocks in `container` to rendered SVG.
   // Called on turn finalisation, so the fence is closed and the source stable.
   let mermaidSeq = 0;
-  function renderMermaid(container) {
+  let mermaidTypography = "";
+  let mermaidTypographyVersion = 0;
+  function renderMermaid(container, refresh = false) {
     if (!container) return;
-    const blocks = [...container.querySelectorAll("pre.mermaid-src:not([data-mermaid-done])")];
+    const selector = refresh
+      ? ".mermaid-diagram:not([data-mermaid-done])"
+      : "pre.mermaid-src:not([data-mermaid-done])";
+    const blocks = [...container.querySelectorAll(selector)];
     if (!blocks.length) return;
     loadMermaid().then((m) => {
-      blocks.forEach((pre) => {
-        if (pre.dataset.mermaidDone) return;
-        pre.dataset.mermaidDone = "1";
-        const codeEl = pre.querySelector("code");
-        const src = (codeEl ? codeEl.textContent : pre.textContent) || "";
-        const id = "mmd-" + (++mermaidSeq);
-        Promise.resolve()
-          .then(() => m.render(id, src))
-          .then(({ svg }) => {
-            const wrap = document.createElement("div");
-            wrap.className = "mermaid-diagram";
-            wrap.innerHTML = svg;
-            pre.replaceWith(wrap);
-          })
-          .catch(() => { pre.classList.add("mermaid-error"); });
+      blocks.forEach(async (block) => {
+        if (block.dataset.mermaidDone || !block.isConnected) return;
+        block.dataset.mermaidDone = "1";
+        const codeEl = block.querySelector("code");
+        const src = block.dataset.mermaidSource ?? ((codeEl ? codeEl.textContent : block.textContent) || "");
+        try {
+          let svg;
+          let version;
+          do {
+            version = mermaidTypographyVersion;
+            configureMermaid(m);
+            ({ svg } = await m.render("mmd-" + (++mermaidSeq), src));
+            if (!block.isConnected) return;
+          } while (version !== mermaidTypographyVersion);
+          const wrap = document.createElement("div");
+          wrap.className = "mermaid-diagram";
+          wrap.dataset.mermaidSource = src;
+          wrap.innerHTML = svg;
+          block.replaceWith(wrap);
+        } catch {
+          block.classList.add("mermaid-error");
+          if (block.classList.contains("mermaid-diagram")) delete block.dataset.mermaidDone;
+        }
       });
     }).catch(() => { /* mermaid unavailable: leave the source blocks in place */ });
   }
@@ -7676,7 +7711,11 @@ import { createWorkingMark } from "./workingMark.js";
       input.className = "elicit-input" + (isFreeform ? " elicit-freeform" : "");
       if (spec.default !== undefined && !isCheckbox) input.value = String(spec.default);
       if (isFreeform) {
-        const grow = () => { input.style.height = "auto"; input.style.height = Math.min(Math.max(input.scrollHeight, 28), 160) + "px"; };
+        const grow = () => {
+          const scale = fontScale();
+          input.style.height = "auto";
+          input.style.height = Math.min(Math.max(input.scrollHeight, Math.round(28 * scale)), Math.round(160 * scale)) + "px";
+        };
         input.addEventListener("input", grow);
         setTimeout(grow, 0);
       }
@@ -7736,7 +7775,11 @@ import { createWorkingMark } from "./workingMark.js";
         otherText.rows = 1;
         otherText.className = "elicit-input elicit-other";
         otherText.placeholder = "Type your answer";
-        const grow = () => { otherText.style.height = "auto"; otherText.style.height = Math.min(Math.max(otherText.scrollHeight, 26), 160) + "px"; };
+        const grow = () => {
+          const scale = fontScale();
+          otherText.style.height = "auto";
+          otherText.style.height = Math.min(Math.max(otherText.scrollHeight, Math.round(26 * scale)), Math.round(160 * scale)) + "px";
+        };
         otherText.addEventListener("input", () => { if (otherText.value && !input.checked) input.checked = true; grow(); });
         setTimeout(grow, 0);
         opt.appendChild(otherText);
@@ -9358,6 +9401,16 @@ import { createWorkingMark } from "./workingMark.js";
   // Apply UI preference gates (progress border, context usage) when the host
   // sends capabilities. Timestamps (verbose) are gated in buildTurnChrome.
   function applyCapPrefs() {
+    if (caps.typography !== undefined) {
+      uiBaseFontSize = applyTypography(document, caps.typography);
+      autosize();
+      const typography = JSON.stringify([caps.typography?.fontFamily || "", uiBaseFontSize]);
+      if (typography !== mermaidTypography) {
+        mermaidTypography = typography;
+        mermaidTypographyVersion++;
+        renderMermaid(el.thread, true);
+      }
+    }
     el.inputBox.classList.toggle("busy", busy && caps.progressBorder);
     paintUsage();
     // Drive the streaming entrance animation from the setting.
@@ -9366,6 +9419,7 @@ import { createWorkingMark } from "./workingMark.js";
     updateDetachBtn();
     // The split button's primary half follows the default action setting.
     updateComposerButtons();
+    fitComposer();
     // Turning the changed files summary off has to take it off the screen now,
     // not at the end of the next turn.
     renderWorkingSet(wsLast);
@@ -10308,6 +10362,7 @@ import { createWorkingMark } from "./workingMark.js";
           streamAnim: m.streamAnim || caps.streamAnim,
           panelSide: m.panelSide || caps.panelSide,
           surface: m.surface || caps.surface,
+          typography: "typography" in m ? m.typography : caps.typography,
           sessionList: m.sessionList ? {
             contentSearch: !!m.sessionList.contentSearch,
             orderBy: Array.isArray(m.sessionList.orderBy) ? m.sessionList.orderBy.slice() : [],

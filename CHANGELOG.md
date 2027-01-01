@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0] - 2027-01-01
+
+### Highlights
+- Follow VS Code chat and editor font settings throughout the panel.
+- Update Mermaid diagrams when chat fonts change.
+- Render TeX formulas and bold text beside CJK characters.
+- Preserve shell expressions when rendering chat messages.
+
+### Under the hood
+- Require Workspace Trust before starting the CLI.
+- Ignore repository overrides for CLI execution settings.
+
 ## [0.17.4] - 2027-01-01
 
 ### Highlights

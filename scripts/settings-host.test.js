@@ -37,15 +37,19 @@ const vscode = globalThis.__dvVscode;
 
 // As much of a webview panel as the constructor touches.
 function panelDouble() {
+  const posted = [];
+  let handler;
   return {
+    posted,
     visible: true,
     iconPath: undefined,
     webview: {
       html: "",
       cspSource: "vscode-webview:",
       asWebviewUri: (uri) => uri,
-      postMessage: () => Promise.resolve(true),
-      onDidReceiveMessage: () => ({ dispose() {} })
+      postMessage: (m) => { posted.push(JSON.parse(JSON.stringify(m))); return Promise.resolve(true); },
+      onDidReceiveMessage: (fn) => { handler = fn; return { dispose() {} }; },
+      receive: (msg) => handler && handler(msg)
     },
     onDidChangeViewState: () => ({ dispose() {} }),
     onDidDispose: () => ({ dispose() {} }),
@@ -125,6 +129,41 @@ test("disposing the current settings panel clears its watcher state", () => {
   assert.strictEqual(panelDisposed, true);
   assert.strictEqual(panel.disposed, true);
   assert.strictEqual(SettingsPanel.current, undefined);
+});
+
+test("settings panel opens VS Code font settings without an extension prefix and streams typography changes", async () => {
+  const prev = globalThis.__dvConfig;
+  try {
+    globalThis.__dvConfig = { "chat.fontSize": 15, "editor.fontSize": 14 };
+    const root = fs.mkdtempSync(path.join(TMP, "ws-"));
+    const panel = makePanel(root);
+    assert.match(panel.panel.webview.html, /<style id="dv-typography">:root \{ --dv-font-size: 15px; --dv-code-font-size: 14px; \}<\/style>/);
+
+    vscode.commands.executed.length = 0;
+    await panel.panel.webview.receive({
+      type: "settings:openVsCodeSettings",
+      query: "@id:chat.fontFamily @id:chat.fontSize @id:editor.fontSize"
+    });
+    assert.deepStrictEqual(vscode.commands.executed, [
+      ["workbench.action.openSettings", "@id:chat.fontFamily @id:chat.fontSize @id:editor.fontSize"]
+    ]);
+
+    globalThis.__dvConfig = { "chat.fontFamily": "Inter", "chat.fontSize": 18, "editor.fontSize": 16 };
+    vscode.window.__fire.configChanged.fire({
+      affectsConfiguration: (k) => k === "chat.fontSize" || k === "chat.fontFamily" || k === "editor.fontSize"
+    });
+    const pushed = panel.panel.posted.filter((m) => m.type === "settings:typography").at(-1);
+    assert.ok(pushed, "expected settings:typography push");
+    assert.deepStrictEqual(pushed.typography, {
+      fontFamily: "Inter",
+      fontSize: 18,
+      codeFontFamily: "",
+      codeFontSize: 16
+    });
+    panel.dispose();
+  } finally {
+    globalThis.__dvConfig = prev;
+  }
 });
 
 test.after(() => {

@@ -7,6 +7,7 @@ import { ChangeTracker } from "../diff/changeTracker";
 import { SessionStore } from "../session/sessionStore";
 import { StatusBar } from "../ui/statusBar";
 import { checkHealth, loginShellEnv } from "../cli/locate";
+import { readMachineSetting } from "../cli/machineConfig";
 
 // Owns the chat surfaces: the sidebar view (one ChatController) and any number
 // of editor/window chat panels (one ChatController each). Shared singletons
@@ -499,10 +500,10 @@ export class ChatManager implements vscode.WebviewViewProvider, vscode.WebviewPa
   // --- New Devin CLI session in a terminal ----------------------------------
 
   async newSessionTerminal(): Promise<void> {
-    const setting = vscode.workspace.getConfiguration("devin").get<string>("cliPath", "devin") || "devin";
+    const setting = readMachineSetting<string>("cliPath", "devin") || "devin";
     const [health, env] = await Promise.all([checkHealth(setting), loginShellEnv()]);
     const bin = health.path || "devin";
-    const extra = vscode.workspace.getConfiguration("devin").get<Record<string, string>>("env", {}) || {};
+    const extra = readMachineSetting<Record<string, string>>("env", {}) || {};
     const term = vscode.window.createTerminal({
       name: "Devin CLI",
       cwd: this.terminalCwd(),

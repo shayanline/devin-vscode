@@ -1,7 +1,25 @@
 const esbuild = require("esbuild");
+const fs = require("fs");
+const path = require("path");
 
 const production = process.argv.includes("--production");
 const watch = process.argv.includes("--watch");
+
+function copyKatexAssets() {
+  const katexDir = path.join(__dirname, "node_modules", "katex", "dist");
+  const outDir = path.join(__dirname, "dist");
+  const fontsOut = path.join(outDir, "fonts");
+  fs.mkdirSync(fontsOut, { recursive: true });
+  const rawCss = fs.readFileSync(path.join(katexDir, "katex.min.css"), "utf8");
+  const woff2Css = rawCss.replace(/,url\(fonts\/[^)]+\.(?:woff|ttf)\)\s*format\("(?:woff|truetype)"\)/g, "");
+  fs.writeFileSync(path.join(outDir, "katex.css"), woff2Css);
+  const fontsIn = path.join(katexDir, "fonts");
+  for (const name of fs.readdirSync(fontsIn)) {
+    if (name.endsWith(".woff2")) {
+      fs.copyFileSync(path.join(fontsIn, name), path.join(fontsOut, name));
+    }
+  }
+}
 
 async function main() {
   const extensionCtx = await esbuild.context({
@@ -59,6 +77,7 @@ async function main() {
     logLevel: "info"
   });
 
+  copyKatexAssets();
   const contexts = [extensionCtx, webviewCtx, mermaidCtx, settingsCtx];
   if (watch) {
     await Promise.all(contexts.map((c) => c.watch()));

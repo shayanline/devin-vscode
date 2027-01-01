@@ -27,6 +27,7 @@ const VARS = {
   "font-family": "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
   "font-size": "13px",
   "editor-font-family": "'SF Mono', Menlo, Monaco, 'Courier New', monospace",
+  "editor-font-size": "12px",
   foreground: "#cccccc",
   "editor-background": "#1f1f1f",
   "sideBar-background": "#181818",

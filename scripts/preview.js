@@ -40,6 +40,7 @@ const VARS = {
   "font-family": "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
   "font-size": "13px",
   "editor-font-family": "'SF Mono', Menlo, Monaco, 'Courier New', monospace",
+  "editor-font-size": "12px",
   foreground: "#cccccc",
   "editor-background": "#1f1f1f",
   "sideBar-background": "#181818",
@@ -342,6 +343,7 @@ function build(scenarioName) {
   const body = fs.readFileSync(path.join(MEDIA, "webview-body.html"), "utf8");
   const cssMain = href(OUT_DIR, path.join(MEDIA, "main.css"));
   const cssCodicon = href(OUT_DIR, path.join(MEDIA, "codicon", "codicon.css"));
+  const cssKatex = href(OUT_DIR, path.join(ROOT, "dist", "katex.css"));
   const bundle = href(OUT_DIR, path.join(ROOT, "dist", "webview.js"));
   const mermaid = href(OUT_DIR, path.join(ROOT, "dist", "mermaid.js"));
 
@@ -364,6 +366,7 @@ body {
 #app { max-width: ${panelWidth}px; }
 </style>
 <link rel="stylesheet" href="${cssCodicon}" />
+<link rel="stylesheet" href="${cssKatex}" />
 <link rel="stylesheet" href="${cssMain}" />
 </head>
 <body data-logo="" data-model-icons="{}" data-mermaid-src="${mermaid}" data-surface="${surface}" class="vscode-dark">

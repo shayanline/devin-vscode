@@ -25,6 +25,10 @@
   --dv-fs-xl: 1.231em;
   --dv-fs-xxl: 1.538em;
 
+  --dv-u: calc(1rem / 13);
+  --dv-code-family: var(--dv-code-font-family, var(--vscode-editor-font-family, monospace));
+  --dv-code-size: var(--dv-code-font-size, var(--vscode-editor-font-size, 0.923rem));
+
   /* Structural border used across cards/tables/connectors. */
   --dv-border: var(--vscode-chat-requestBorder, var(--vscode-panel-border));
   --dv-dim: var(--vscode-descriptionForeground, #9d9d9d);
@@ -210,7 +214,7 @@
 
 .dv-copy-icons > .codicon {
   grid-area: 1 / 1;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   transition:
     opacity 140ms cubic-bezier(0.2, 0, 0, 1),
     transform 140ms cubic-bezier(0.2, 0, 0, 1);
@@ -251,8 +255,8 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: var(--vscode-font-family);
-  font-size: var(--vscode-font-size);
+  font-family: var(--dv-font-family, var(--vscode-font-family));
+  font-size: var(--dv-font-size, var(--vscode-font-size, 13px));
   color: var(--vscode-foreground);
   background: var(--vscode-sideBar-background);
 }
@@ -319,6 +323,10 @@ body {
 
 .codicon {
   vertical-align: middle;
+}
+
+.codicon[class*="codicon-"] {
+  font-size: calc(16 * var(--dv-u));
 }
 
 #app {
@@ -401,7 +409,7 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .chat-dnd-overlay .attach-context-overlay-text .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
 }
 
 /* Header */
@@ -412,7 +420,7 @@ body.vscode-high-contrast-light #chat-main {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 40px;
+  min-height: calc(40 * var(--dv-u));
   box-sizing: border-box;
   padding: 0 8px;
   border-bottom: 1px solid var(--vscode-panel-border);
@@ -452,7 +460,7 @@ body.vscode-high-contrast-light #chat-main {
    (narrow surface, `has-menu`); otherwise the docked panel is the switcher. */
 .title-chev {
   display: none;
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   opacity: 0.7;
   flex: 0 0 auto;
 }
@@ -554,7 +562,7 @@ body.vscode-high-contrast-light #chat-main {
 
 .chat-scroll-down .codicon {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16 * var(--dv-u));
 }
 
 #thread,
@@ -650,13 +658,13 @@ body.vscode-high-contrast-light #chat-main {
    in the same order, so the mark is empty at both ends of each cycle. */
 .working-mark {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: calc(16 * var(--dv-u));
+  height: calc(16 * var(--dv-u));
   flex: 0 0 auto;
 }
 
 .working .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
 }
 
 /* Buttons */
@@ -664,8 +672,8 @@ body.vscode-high-contrast-light #chat-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: calc(28 * var(--dv-u));
+  height: calc(28 * var(--dv-u));
   flex: 0 0 auto;
   padding: 0;
   border: none;
@@ -680,19 +688,19 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .icon-btn.small .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
 }
 
 /* Inline power/shutdown glyph used by the terminate (kill) buttons. */
 .kill-glyph {
-  width: 16px;
-  height: 16px;
+  width: calc(16 * var(--dv-u));
+  height: calc(16 * var(--dv-u));
   display: block;
 }
 
 .icon-btn.small .kill-glyph {
-  width: 14px;
-  height: 14px;
+  width: calc(14 * var(--dv-u));
+  height: calc(14 * var(--dv-u));
 }
 
 /* Send button: 24x24 filled, radius small, mirroring VS Code's
@@ -701,8 +709,8 @@ body.vscode-high-contrast-light #chat-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: calc(24 * var(--dv-u));
+  height: calc(24 * var(--dv-u));
   border: none;
   border-radius: var(--dv-radius-sm);
   background: var(--vscode-button-background);
@@ -739,12 +747,12 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .send-more {
-  width: 16px;
+  width: calc(16 * var(--dv-u));
   border-radius: 0 var(--dv-radius-sm) var(--dv-radius-sm) 0;
 }
 
 .send-more .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
 }
 
 /* While a turn is running, Stop is the filled action and the send control drops to
@@ -771,7 +779,7 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .send-btn .codicon {
-  font-size: 18px;
+  font-size: calc(18 * var(--dv-u));
 }
 
 .btn {
@@ -814,8 +822,8 @@ body.vscode-high-contrast-light #chat-main {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 22px;
-  max-width: 150px;
+  min-height: calc(22 * var(--dv-u));
+  max-width: calc(150 * var(--dv-u));
   padding: 3px 6px;
   border: none;
   border-radius: 4px;
@@ -845,13 +853,13 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .dd-btn .codicon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0.7;
 }
 
 /* Trailing chevron, matching VS Code's picker chevron (10px, dimmed). */
 .dd-btn .codicon-chevron-down {
-  font-size: 10px;
+  font-size: calc(10 * var(--dv-u));
   margin-left: 4px;
   opacity: 0.75;
 }
@@ -864,13 +872,13 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .dd-icon .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
 }
 
 .dd-brand {
   display: block;
-  width: 12px;
-  height: 12px;
+  width: calc(12 * var(--dv-u));
+  height: calc(12 * var(--dv-u));
   background-color: currentColor;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
@@ -884,21 +892,21 @@ body.vscode-high-contrast-light #chat-main {
    Grok (which has padding inside its viewBox). Shrink them to visually match. */
 .dd-brand--claude,
 .dd-brand--openai {
-  width: 10px;
-  height: 10px;
+  width: calc(10 * var(--dv-u));
+  height: calc(10 * var(--dv-u));
 }
 
 /* The Cognition symbol takes the same 14px slot the neighbouring row
    codicons occupy. mask-size: contain centres its native aspect inside the
    box, and flex keeps it from shrinking in the row. */
 .dd-brand--cognition {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
+  width: calc(14 * var(--dv-u));
+  height: calc(14 * var(--dv-u));
+  flex: 0 0 calc(14 * var(--dv-u));
 }
 
 .dd-item-icon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 0.85;
 }
 
@@ -985,14 +993,14 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .dd-item .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 0.9;
 }
 
 .dd-check {
   display: inline-flex;
-  width: 16px;
-  flex: 0 0 16px;
+  width: calc(16 * var(--dv-u));
+  flex: 0 0 calc(16 * var(--dv-u));
 }
 
 .dd-item-content {
@@ -1031,8 +1039,8 @@ body.vscode-high-contrast-light #chat-main {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: calc(22 * var(--dv-u));
+  height: calc(22 * var(--dv-u));
   padding: 0;
   border: none;
   border-radius: 4px;
@@ -1206,7 +1214,7 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .input-editing-label .codicon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
 }
 
 #input {
@@ -1218,8 +1226,8 @@ body.vscode-high-contrast-light #chat-main {
   color: var(--dv-chat-text);
   font-family: inherit;
   font-size: inherit;
-  min-height: 48px;
-  max-height: 240px;
+  min-height: calc(48 * var(--dv-u));
+  max-height: calc(240 * var(--dv-u));
   padding: 2px 4px;
   line-height: 1.4;
 }
@@ -1260,8 +1268,8 @@ body.vscode-high-contrast-light #chat-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  width: 22px;
+  height: calc(22 * var(--dv-u));
+  width: calc(22 * var(--dv-u));
   border: none;
   border-radius: 4px;
   background: transparent;
@@ -1275,7 +1283,7 @@ body.vscode-high-contrast-light #chat-main {
 }
 
 .tool-ctl .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
 }
 
 /* Neutral composer controls take the muted chat tone, and the icons sit at
@@ -1299,7 +1307,7 @@ body.vscode-high-contrast-light #chat-main {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 22px;
+  min-height: calc(22 * var(--dv-u));
   padding: 0 4px;
   border: none;
   border-radius: 4px;
@@ -1330,8 +1338,8 @@ body.vscode-high-contrast-light #chat-main {
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+  width: calc(16 * var(--dv-u));
+  height: calc(16 * var(--dv-u));
 }
 
 /* The ring never shrinks below its drawn 16x16 circle, whichever wrapper the
@@ -1339,6 +1347,8 @@ body.vscode-high-contrast-light #chat-main {
 .usage-ring > svg,
 .usage-role > svg {
   flex: 0 0 auto;
+  width: calc(16 * var(--dv-u));
+  height: calc(16 * var(--dv-u));
 }
 
 .usage-role-letter {
@@ -1346,8 +1356,8 @@ body.vscode-high-contrast-light #chat-main {
   inset: 0;
   display: grid;
   place-items: center;
-  font-family: var(--vscode-font-family);
-  font-size: 7px;
+  font-family: var(--dv-font-family, var(--vscode-font-family));
+  font-size: calc(7 * var(--dv-u));
   font-weight: 600;
   line-height: 1;
   pointer-events: none;
@@ -1457,7 +1467,7 @@ body.vscode-high-contrast-light #chat-main {
 
 .ac-item .codicon {
   opacity: 0.8;
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
 }
 
 .ac-item.active,
@@ -1595,7 +1605,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   border-radius: 4px;
 }
 
-.queued-actions .icon-btn .codicon { font-size: 16px; }
+.queued-actions .icon-btn .codicon { font-size: calc(16 * var(--dv-u)); }
 
 .queued-item:hover .queued-actions,
 .queued-item:focus-within .queued-actions,
@@ -1622,12 +1632,12 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 18px;
+  min-height: calc(18 * var(--dv-u));
   max-width: 100%;
   padding: 0 4px 0 6px;
   border: 1px solid var(--dv-border);
   border-radius: var(--dv-radius-sm);
-  font-size: 11px;
+  font-size: var(--dv-fs-xs);
   background: transparent;
 }
 
@@ -1637,7 +1647,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .chip .codicon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   flex: 0 0 auto;
 }
 
@@ -1649,8 +1659,8 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 /* Image attachments show a small thumbnail instead of a generic icon. */
 .chip-thumb {
-  width: 13px;
-  height: 13px;
+  width: calc(13 * var(--dv-u));
+  height: calc(13 * var(--dv-u));
   border-radius: 2px;
   object-fit: cover;
   flex: 0 0 auto;
@@ -1687,7 +1697,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .chip-x .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
 }
 
 /* Messages */
@@ -1729,14 +1739,14 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   align-items: center;
   gap: 4px;
   overflow: hidden;
-  height: 18px;
+  min-height: calc(18 * var(--dv-u));
   padding: 0 6px 0 4px;
   max-width: 100%;
   width: fit-content;
   flex: 0 1 auto;
   border: 1px solid var(--vscode-chat-requestBorder, var(--vscode-input-background, var(--dv-border)));
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--dv-fs-xs);
 }
 
 /* With company, no pill takes more than its half of the row: one long file name
@@ -1749,15 +1759,15 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 /* A picture is its own icon, so a screenshot is recognisable without opening it. */
 .chat-attached-context-pill-image {
-  width: 13px;
-  height: 13px;
+  width: calc(13 * var(--dv-u));
+  height: calc(13 * var(--dv-u));
   border-radius: 2px;
   object-fit: cover;
   flex: 0 0 auto;
 }
 
 .chat-attached-context-attachment .attachment-icon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   flex: 0 0 auto;
 }
 
@@ -1955,7 +1965,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .checkpoint-fork .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
 }
 
 /* While a restore is being confirmed, forking is not the question being asked. */
@@ -1971,7 +1981,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .checkpoint-restore .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
 }
 
 .checkpoint-cancel.hidden {
@@ -2027,7 +2037,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .msg-action .codicon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
 }
 
 /* Response footer toolbar (Copy, Retry, completion time). Persistent under the
@@ -2132,24 +2142,24 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .welcome-icon {
-  font-size: 30px;
+  font-size: calc(30 * var(--dv-u));
   opacity: 0.5;
 }
 
 .welcome-logo {
-  width: 48px;
-  height: 48px;
+  width: calc(48 * var(--dv-u));
+  height: calc(48 * var(--dv-u));
 }
 
 .welcome-title {
-  font-size: 13px;
+  font-size: var(--dv-fs-m);
   font-weight: 600;
   color: var(--vscode-foreground);
 }
 
 .welcome-sub {
-  max-width: 280px;
-  font-size: 12px;
+  max-width: calc(280 * var(--dv-u));
+  font-size: var(--dv-fs-s);
 }
 
 /* Suggested prompts as a wrapping bar of small chips, mirroring VS Code's
@@ -2159,7 +2169,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  max-width: 340px;
+  max-width: calc(340 * var(--dv-u));
   margin-top: 8px;
 }
 
@@ -2171,7 +2181,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   background: var(--vscode-editorWidget-background, transparent);
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--dv-fs-s);
   cursor: pointer;
 }
 
@@ -2192,15 +2202,15 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 /* Drag and drop hint, sitting below the prompts as a quieter footnote. */
 .welcome-hint {
-  max-width: 320px;
+  max-width: calc(320 * var(--dv-u));
   margin-top: 12px;
-  font-size: 11.5px;
+  font-size: calc(11.5 * var(--dv-u));
   line-height: 1.7;
 }
 
 .welcome-hint .codicon {
   margin-right: 3px;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   vertical-align: -2px;
 }
 
@@ -2211,7 +2221,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   background: var(--vscode-keybindingLabel-background, var(--vscode-editorWidget-background));
   color: var(--vscode-keybindingLabel-foreground, inherit);
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--dv-fs-xs);
   white-space: nowrap;
 }
 
@@ -2342,6 +2352,34 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   margin-bottom: 0;
 }
 
+.bubble strong,
+.bubble b,
+.thinking-item-content strong,
+.thinking-item-content b,
+.subagent-prose-content strong,
+.subagent-prose-content b,
+.subagent-section-body strong,
+.subagent-section-body b {
+  font-weight: 700;
+}
+
+.katex {
+  font-size: 1.1em;
+}
+
+.math-block,
+.math-display-inline {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
+.math-block .katex-display,
+.math-display-inline .katex-display {
+  margin: 0.65em 0;
+}
+
 .bubble pre {
   position: relative;
   background: var(--vscode-textCodeBlock-background);
@@ -2382,12 +2420,12 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .code-btn .codicon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
 }
 
 .bubble code {
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 0.92em;
+  font-family: var(--dv-code-family);
+  font-size: var(--dv-code-size);
 }
 
 .bubble :not(pre) > code {
@@ -2521,7 +2559,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 .thinking-glyph {
   flex: 0 0 auto;
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 0.85;
 }
 
@@ -2553,7 +2591,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 .thinking-chevron {
   order: 2;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   transition: opacity 100ms ease-in-out, transform 180ms cubic-bezier(0.2, 0, 0, 1);
   opacity: 0;
 }
@@ -2579,9 +2617,9 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   font-size: var(--dv-fs-s);
   /* The chain's node: a 12px glyph at x = 11 whose middle sits 15px into each
      step. The steps inherit it, and the elbow above them is measured from it. */
-  --node-y: 15px;
-  --node-size: 12px;
-  --node-x: 11px;
+  --node-y: calc(15 * var(--dv-u));
+  --node-size: calc(12 * var(--dv-u));
+  --node-x: calc(11 * var(--dv-u));
 }
 
 /* Reasoning inside a run is the text itself, hanging off the run's chain like
@@ -2631,12 +2669,12 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 .tool-group-body > .thinking-plain .thinking-item {
   /* The bullet's middle, inside the step that draws it. */
-  --node-y: 9.3px;
-  --node-size: 14px;
+  --node-y: calc(9.3 * var(--dv-u));
+  --node-size: calc(14 * var(--dv-u));
 }
 
 .tool-group-body > .thinking-plain .thinking-item::before {
-  left: 6.5px;
+  left: calc(7 * var(--dv-u) - 0.5px);
   mask-image: var(--dv-chain-mask);
   -webkit-mask-image: var(--dv-chain-mask);
 }
@@ -2688,9 +2726,9 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .tool-group-body > .thinking-plain .thinking-item > .codicon.thinking-icon {
   position: static;
   flex: 0 0 auto;
-  width: 14px;
+  width: calc(14 * var(--dv-u));
   height: auto;
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   /* Reasoning is prose and carries more leading than a one line row, so the
      glyph takes a row's line rather than the paragraph's, centred on the node:
      the chain then runs through every row's glyph alike. */
@@ -2707,7 +2745,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
    line at x = 11, as every glyph on this chain does. */
 .thinking-item {
   position: relative;
-  padding: var(--dv-space-3) var(--dv-space-6) var(--dv-space-3) 30px;
+  padding: var(--dv-space-3) var(--dv-space-6) var(--dv-space-3) calc(30 * var(--dv-u));
 }
 
 /* Vertical connector running through the node icons, with a mask that opens a
@@ -2716,7 +2754,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .subagent-item::before {
   content: "";
   position: absolute;
-  left: 16.5px;
+  left: calc(17 * var(--dv-u) - 0.5px);
   top: 0;
   bottom: 0;
   width: 1px;
@@ -2748,12 +2786,12 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
    sitting low enough to miss the line running through it. */
 .thinking-item > .codicon.thinking-icon {
   position: absolute;
-  left: 11px;
-  top: 9px;
-  width: 12px;
-  height: 12px;
-  font-size: 12px;
-  line-height: 12px;
+  left: calc(11 * var(--dv-u));
+  top: calc(9 * var(--dv-u));
+  width: calc(12 * var(--dv-u));
+  height: calc(12 * var(--dv-u));
+  font-size: calc(12 * var(--dv-u));
+  line-height: calc(12 * var(--dv-u));
   text-align: center;
   color: var(--dv-dim);
 }
@@ -2815,7 +2853,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .used-refs-chevron {
   order: 2;
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0;
   transition: opacity 100ms ease-in-out, transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -2861,11 +2899,11 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   display: flex;
   gap: var(--dv-space-3);
   align-items: center;
-  min-height: 22px;
+  min-height: calc(22 * var(--dv-u));
 }
 
 .plan .plan-entry .plan-mark {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   flex: 0 0 auto;
 }
 
@@ -2963,7 +3001,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 
 .plan-chevron {
   order: -1;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0.7;
   transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -2999,7 +3037,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .tool .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 0.8;
 }
 
@@ -3017,7 +3055,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   order: 2;
   transition: opacity 100ms ease-in-out, transform 180ms cubic-bezier(0.2, 0, 0, 1);
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0;
 }
 
@@ -3080,11 +3118,11 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
    action bar rather than as a transcript event. */
 .tool-bg-error {
   align-self: center;
-  max-width: 180px;
+  max-width: calc(180 * var(--dv-u));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: var(--dv-fs-xs);
   color: var(--vscode-errorForeground, #f14c4c);
 }
 
@@ -3096,7 +3134,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 /* The icon carries the action, so it is drawn as an icon is (VS Code leaves
    these at the icon foreground rather than dimming them with the row). */
 .tool-actions .msg-action .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 1;
 }
 
@@ -3123,7 +3161,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   padding: 0 4px;
   border-radius: 3px;
   background: var(--vscode-textCodeBlock-background);
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--dv-code-family);
   font-size: 0.95em;
   /* The row never grows past one line, whatever the command is: the label clips
      it, so this must not wrap or preserve its own line breaks. */
@@ -3159,6 +3197,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .mermaid-diagram svg {
   max-width: 100%;
   height: auto;
+  font-family: var(--dv-font-family, var(--vscode-font-family)) !important;
 }
 
 /* A run of consecutive tool calls collapses under one disclosure header that says
@@ -3179,7 +3218,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .tool-group .codicon {
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 0.8;
 }
 
@@ -3194,7 +3233,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .tool-group-chevron {
   order: 2;
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0.6;
   transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -3242,24 +3281,24 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
    middle of that glyph, which is where the line must break. */
 .tool-group-body > * {
   position: relative;
-  padding-top: 6px;
-  padding-bottom: 6px;
-  --node-y: 15.3px;
-  --node-size: 14px;
+  padding-top: calc(6 * var(--dv-u));
+  padding-bottom: calc(6 * var(--dv-u));
+  --node-y: calc(15.3 * var(--dv-u));
+  --node-size: calc(14 * var(--dv-u));
   /* The left edge of the glyph, which is where the elbow stops short. */
   --node-x: 0px;
 }
 
 /* A row carrying a file chip is taller, so its glyph sits lower. */
 .tool-group-body > .edit-pill {
-  --node-y: 20px;
+  --node-y: calc(20 * var(--dv-u));
 }
 
 .tool-group-body > *::before {
   content: "";
   position: absolute;
   /* Centred on the glyph, whose middle is at x = 7. */
-  left: 6.5px;
+  left: calc(7 * var(--dv-u) - 0.5px);
   /* Exactly the row, as VS Code draws each segment (top:0, bottom:0). Reaching
      past the row made consecutive segments overlap, drawing the join twice. */
   top: 0;
@@ -3348,8 +3387,8 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   padding: 6px 8px;
   border-radius: var(--dv-radius-sm);
   background: var(--vscode-textCodeBlock-background);
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 0.92em;
+  font-family: var(--dv-code-family);
+  font-size: var(--dv-code-size);
   white-space: pre-wrap;
   overflow-x: auto;
   max-height: 320px;
@@ -3388,7 +3427,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .file-group-icon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   flex: 0 0 auto;
 }
 
@@ -3433,8 +3472,8 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   border-radius: var(--dv-radius-sm);
   background: var(--vscode-textCodeBlock-background);
   border: 1px solid var(--dv-border);
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 0.92em;
+  font-family: var(--dv-code-family);
+  font-size: var(--dv-code-size);
 }
 
 .tool-command-prompt {
@@ -3489,7 +3528,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .tool-summary-value {
-  font-family: var(--vscode-editor-font-family, monospace);
+  font-family: var(--dv-code-family);
   overflow-wrap: anywhere;
 }
 
@@ -3554,7 +3593,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 /* Leading glyph marking the row as delegated work. */
 .subagent-glyph {
   flex: 0 0 auto;
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   opacity: 0.8;
 }
 
@@ -3595,7 +3634,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .subagent-chevron {
   order: 3;
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0;
   transition: opacity 100ms ease-in-out, transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -3645,7 +3684,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .subagent-action .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
 }
 
 /* Headroom for the curved header->spine connector, as in the thinking box. */
@@ -3656,12 +3695,12 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .subagent-body {
   position: relative;
   margin-left: var(--dv-space-3);
-  --node-y: 15px;
-  --node-size: 12px;
+  --node-y: calc(15 * var(--dv-u));
+  --node-size: calc(12 * var(--dv-u));
   /* Its rows wear icons that fill their box edge to edge (comment, thinking),
      so the elbow has to stop clear of the box itself, not of some ink inside
      it. That is what the column is indented for. */
-  --node-x: 11px;
+  --node-x: calc(11 * var(--dv-u));
 }
 
 /* One entry on the timeline: prompt, a tool call, streamed output, the working
@@ -3669,18 +3708,18 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
    12px icon rather than a bullet. */
 .subagent-item {
   position: relative;
-  padding: var(--dv-space-3) var(--dv-space-6) var(--dv-space-3) 30px;
+  padding: var(--dv-space-3) var(--dv-space-6) var(--dv-space-3) calc(30 * var(--dv-u));
 }
 
 /* For the same reason as .thinking-icon above. */
 .subagent-item > .codicon.subagent-icon {
   position: absolute;
-  left: 11px;
-  top: 9px;
-  width: 12px;
-  height: 12px;
-  font-size: 12px;
-  line-height: 12px;
+  left: calc(11 * var(--dv-u));
+  top: calc(9 * var(--dv-u));
+  width: calc(12 * var(--dv-u));
+  height: calc(12 * var(--dv-u));
+  font-size: calc(12 * var(--dv-u));
+  line-height: calc(12 * var(--dv-u));
   text-align: center;
   color: var(--dv-dim);
   opacity: 1;
@@ -3712,7 +3751,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .subagent-section-chevron {
   order: 2;
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0;
   transition: opacity 100ms ease-in-out, transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -3768,7 +3807,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
    chat means a state (running, failed) or a count (+14 -2), and an edit that
    happened is neither. */
 .edit-pill-status {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   color: var(--vscode-icon-foreground, var(--vscode-foreground));
   flex: 0 0 auto;
 }
@@ -3859,7 +3898,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .file-pill-icon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   flex: 0 0 auto;
 }
 
@@ -3964,7 +4003,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .perm-recap .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   color: var(--vscode-charts-green, #89d185);
 }
 
@@ -4087,8 +4126,8 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 /* Free-text answers use an auto-growing textarea (VS Code's freeform field). */
 .elicit-freeform {
   resize: none;
-  min-height: 28px;
-  max-height: 160px;
+  min-height: calc(28 * var(--dv-u));
+  max-height: calc(160 * var(--dv-u));
   font-family: inherit;
   font-size: inherit;
   line-height: 1.4;
@@ -4163,7 +4202,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 .elicit-indicator {
   flex: 0 0 auto;
   margin-left: auto;
-  font-size: 14px;
+  font-size: calc(14 * var(--dv-u));
   visibility: hidden;
   color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
 }
@@ -4183,8 +4222,8 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   min-width: 0;
   resize: none;
   overflow: hidden;
-  min-height: 26px;
-  max-height: 160px;
+  min-height: calc(26 * var(--dv-u));
+  max-height: calc(160 * var(--dv-u));
   font-family: inherit;
   font-size: inherit;
   line-height: 1.4;
@@ -4279,7 +4318,7 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
 }
 
 .ws-chevron {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   opacity: 0.7;
   flex: 0 0 auto;
   transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
@@ -4424,7 +4463,7 @@ body.dv-resizing #sessions-resizer {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 40px;
+  min-height: calc(40 * var(--dv-u));
   box-sizing: border-box;
   padding: 0 8px;
   border-bottom: 1px solid var(--vscode-panel-border);
@@ -4442,8 +4481,8 @@ body.dv-resizing #sessions-resizer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: calc(28 * var(--dv-u));
+  height: calc(28 * var(--dv-u));
   flex: 0 0 auto;
   padding: 0;
   border: none;
@@ -4495,7 +4534,7 @@ body.dv-resizing #sessions-resizer {
 }
 
 .sessions-empty .codicon {
-  font-size: 32px;
+  font-size: calc(32 * var(--dv-u));
   opacity: 0.5;
 }
 
@@ -4522,7 +4561,7 @@ body.dv-resizing #sessions-resizer {
 }
 
 .group-chevron {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   transition: transform 0.12s ease;
 }
 
@@ -4583,8 +4622,8 @@ body.dv-resizing #sessions-resizer {
    gray dead. `starting` pulses while a session is being woken. */
 .session-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: calc(8 * var(--dv-u));
+  height: calc(8 * var(--dv-u));
   border-radius: 50%;
   margin-right: 7px;
   vertical-align: middle;
@@ -4641,13 +4680,13 @@ body.dv-resizing #sessions-resizer {
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 0.9em;
-  font-family: var(--vscode-font-family);
+  font-family: var(--dv-font-family, var(--vscode-font-family));
   background: rgba(127, 127, 127, 0.16);
   color: var(--vscode-descriptionForeground, var(--vscode-foreground));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 140px;
+  max-width: calc(140 * var(--dv-u));
 }
 
 .session-actions {
@@ -4749,7 +4788,7 @@ body.dv-resizing #sessions-resizer {
 }
 #settings-nav {
   flex: 0 0 auto;
-  width: 200px;
+  width: calc(200 * var(--dv-u));
   border-right: 1px solid var(--vscode-panel-border);
   padding: 12px 8px;
   overflow-y: auto;
@@ -4767,6 +4806,7 @@ body.dv-resizing #sessions-resizer {
   border-radius: 5px;
   background: transparent;
   color: var(--vscode-foreground);
+  font-family: inherit;
   font-size: 0.92em;
   text-align: left;
   cursor: pointer;
@@ -4822,10 +4862,11 @@ body.dv-resizing #sessions-resizer {
   border: 1px solid var(--vscode-panel-border);
   background: transparent;
   color: var(--vscode-foreground);
+  font-family: inherit;
   font-size: 0.85em;
   cursor: pointer;
   /* Never let a long folder name grow or wrap the control. */
-  max-width: 220px;
+  max-width: calc(220 * var(--dv-u));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -4834,8 +4875,8 @@ body.dv-resizing #sessions-resizer {
    sits in a toolbar, so it is sized to its content rather than the wider default
    a settings row uses. */
 .settings-scope-select {
-  min-width: 130px;
-  max-width: 260px;
+  min-width: calc(130 * var(--dv-u));
+  max-width: calc(260 * var(--dv-u));
   font-size: 0.85em;
 }
 .settings-scope-btn:hover {
@@ -4847,7 +4888,7 @@ body.dv-resizing #sessions-resizer {
   border-color: transparent;
 }
 .settings-search {
-  width: 210px;
+  width: calc(210 * var(--dv-u));
   padding: 4px 8px;
   border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
   border-radius: var(--dv-radius-xs);
@@ -4873,7 +4914,7 @@ body.dv-resizing #sessions-resizer {
 }
 .settings-scope-file-path {
   min-width: 0;
-  font-family: var(--vscode-editor-font-family, monospace);
+  font-family: var(--dv-code-family);
 }
 
 /* A group: a heading with an optional action, then rows. */
@@ -4980,7 +5021,7 @@ body.dv-resizing #sessions-resizer {
   color: var(--vscode-notificationsWarningIcon-foreground, var(--vscode-editorWarning-foreground, #cca700));
 }
 .settings-notice .codicon {
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   transform: translateY(2px);
 }
 .settings-link {
@@ -5169,7 +5210,7 @@ body.dv-resizing #sessions-resizer {
 .settings-select-wrap > .codicon-chevron-down {
   position: absolute;
   right: 6px;
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   /* Same token as the select's own text, so it tracks a light theme too. */
   color: var(--vscode-settings-dropdownForeground, var(--vscode-dropdown-foreground, var(--vscode-foreground)));
   opacity: 0.9;
@@ -5178,9 +5219,9 @@ body.dv-resizing #sessions-resizer {
 .settings-select {
   appearance: none;
   -webkit-appearance: none;
-  min-width: 180px;
+  min-width: calc(180 * var(--dv-u));
   max-width: 100%;
-  padding: 3px 24px 3px 8px;
+  padding: 3px calc(24 * var(--dv-u)) 3px 8px;
   border: 1px solid var(--vscode-settings-dropdownBorder, var(--vscode-dropdown-border, var(--vscode-panel-border)));
   border-radius: var(--dv-radius-xs);
   background: var(--vscode-settings-dropdownBackground, var(--vscode-dropdown-background, var(--vscode-input-background)));
@@ -5211,6 +5252,7 @@ body.dv-resizing #sessions-resizer {
   border-radius: 4px;
   background: var(--vscode-button-secondaryBackground, var(--vscode-button-background));
   color: var(--vscode-button-secondaryForeground, var(--vscode-button-foreground));
+  font-family: inherit;
   font-size: 0.86em;
   cursor: pointer;
   white-space: nowrap;
@@ -5233,8 +5275,8 @@ body.dv-resizing #sessions-resizer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: calc(26 * var(--dv-u));
+  height: calc(26 * var(--dv-u));
   flex: 0 0 auto;
   padding: 0;
   border: none;
@@ -5257,8 +5299,8 @@ body.dv-resizing #sessions-resizer {
 .settings-toggle {
   position: relative;
   display: inline-block;
-  width: 34px;
-  height: 18px;
+  width: calc(34 * var(--dv-u));
+  height: calc(18 * var(--dv-u));
 }
 .settings-toggle input {
   position: absolute;
@@ -5269,17 +5311,17 @@ body.dv-resizing #sessions-resizer {
 .settings-toggle-track {
   position: absolute;
   inset: 0;
-  border-radius: 10px;
+  border-radius: calc(10 * var(--dv-u));
   background: var(--vscode-panel-border);
   transition: background 0.15s;
 }
 .settings-toggle-track::before {
   content: "";
   position: absolute;
-  width: 14px;
-  height: 14px;
-  left: 2px;
-  top: 2px;
+  width: calc(14 * var(--dv-u));
+  height: calc(14 * var(--dv-u));
+  left: calc(2 * var(--dv-u));
+  top: calc(2 * var(--dv-u));
   border-radius: 50%;
   background: var(--vscode-foreground);
   transition: transform 0.15s;
@@ -5288,7 +5330,7 @@ body.dv-resizing #sessions-resizer {
   background: var(--vscode-button-background);
 }
 .settings-toggle input:checked + .settings-toggle-track::before {
-  transform: translateX(16px);
+  transform: translateX(calc(16 * var(--dv-u)));
   background: var(--vscode-button-foreground);
 }
 
@@ -5353,7 +5395,7 @@ body.dv-resizing #sessions-resizer {
   background: var(--vscode-badge-background);
   color: var(--vscode-badge-foreground);
   font-size: 0.82em;
-  font-family: var(--vscode-editor-font-family, monospace);
+  font-family: var(--dv-code-family);
 }
 .settings-perm-x {
   display: inline-flex;
@@ -5480,7 +5522,7 @@ body.dv-resizing #sessions-resizer {
 .new-session-split {
   display: inline-flex;
   align-items: stretch;
-  height: 24px;
+  min-height: calc(24 * var(--dv-u));
   border: 1px solid var(--vscode-panel-border);
   border-radius: 4px;
   background: var(--vscode-button-secondaryBackground, transparent);
@@ -5516,14 +5558,14 @@ body.dv-resizing #sessions-resizer {
   outline-offset: -1px;
 }
 .new-session-more .codicon {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   opacity: 0.9;
 }
 
 /* Icon only variant for the narrow toolbar in the sessions panel and switcher:
    the same split behaviour, but flat like the tool buttons it sits beside. */
 .new-session-compact {
-  height: 28px;
+  min-height: calc(28 * var(--dv-u));
   border: none;
   border-radius: 5px;
   background: transparent;
@@ -5572,6 +5614,7 @@ body.dv-resizing #sessions-resizer {
   border-radius: 4px;
   background: transparent;
   color: inherit;
+  font-family: inherit;
   font-size: 0.9em;
   text-align: left;
   cursor: pointer;
@@ -5594,8 +5637,8 @@ body.dv-resizing #sessions-resizer {
   background: var(--vscode-menu-separatorBackground, var(--vscode-panel-border));
 }
 .dv-menu-check {
-  font-size: 14px;
-  width: 16px;
+  font-size: calc(14 * var(--dv-u));
+  width: calc(16 * var(--dv-u));
 }
 .dv-menu-item.radio:not(.checked) .dv-menu-check {
   opacity: 0;
@@ -5655,7 +5698,7 @@ body.dv-resizing #sessions-resizer {
 /* A session another chat surface is running, marked in the list. */
 .session-elsewhere {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: calc(11 * var(--dv-u));
   opacity: 0.6;
   vertical-align: middle;
 }
@@ -5704,7 +5747,7 @@ body.dv-resizing #sessions-resizer {
 
 /* Same as every other disclosure here: shown on hover, or while it is open. */
 .completed-work-chevron {
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   opacity: 0;
   transition: opacity 100ms ease-in-out, transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -5847,7 +5890,7 @@ body.dv-resizing #sessions-resizer {
 #model-picker-popup .role-opt-model .zap-fill,
 #model-picker-popup .dd-item-badge .zap-fill,
 #model-picker-popup .dd-card-sub .zap-fill{
-  font-size: 10px;
+  font-size: calc(10 * var(--dv-u));
 }
 
 #model-picker-group #effortBtnLabel .zap-fill,
@@ -5913,7 +5956,7 @@ body.dv-resizing #sessions-resizer {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-width: 400px;
+  max-width: calc(400 * var(--dv-u));
   padding: 8px 8px 4px;
   border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
   border-radius: 6px;
@@ -6026,7 +6069,7 @@ body.dv-resizing #sessions-resizer {
 
 #model-picker-popup .role-opt-face > .codicon{
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: calc(13 * var(--dv-u));
   color: var(--dd-dim);
 }
 
@@ -6132,8 +6175,8 @@ body.dv-resizing #sessions-resizer {
    first highlighted row. */
 #model-picker-popup .dd-rows > .dd-group{
   padding: 8px 4px 6px;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: calc(10 * var(--dv-u));
+  line-height: 1.4;
   opacity: 1;
   color: var(--vscode-descriptionForeground);
 }
@@ -6153,15 +6196,15 @@ body.dv-resizing #sessions-resizer {
   width: 100%;
   box-sizing: border-box;
   margin-bottom: 0;
-  padding-left: 26px;
+  padding-left: calc(26 * var(--dv-u));
 }
 
 #model-picker-popup .dd-filter-wrap .codicon-search{
   position: absolute;
-  left: 7px;
+  left: calc(7 * var(--dv-u));
   top: 50%;
   transform: translateY(-50%);
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
   pointer-events: none;
 }
@@ -6194,12 +6237,12 @@ body.dv-resizing #sessions-resizer {
 
 /* The check column stays narrow in both lists. */
 #model-picker-popup .dd-check{
-  width: 12px;
-  flex: 0 0 12px;
+  width: calc(12 * var(--dv-u));
+  flex: 0 0 calc(12 * var(--dv-u));
 }
 
 #model-picker-popup .dd-check .codicon{
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
 }
 
 /* Adaptive and Fusion render as featured cards on the catalog page: a
@@ -6251,7 +6294,7 @@ body.dv-resizing #sessions-resizer {
 }
 
 #model-picker-popup .dd-item-effort .codicon-chevron-right{
-  font-size: 10px;
+  font-size: calc(10 * var(--dv-u));
 }
 
 /* Narrow rows give up the effort label first, leaving only the chevron. */
@@ -6376,7 +6419,7 @@ body.dv-resizing #sessions-resizer {
   gap: 3px;
 }
 
-#model-picker-popup .dd-item-badge .codicon{ font-size: 10px; }
+#model-picker-popup .dd-item-badge .codicon{ font-size: calc(10 * var(--dv-u)); }
 
 #model-picker-popup .dd-fast-badge{
   background: rgba(127, 127, 127, 0.22);
@@ -6434,8 +6477,8 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
   flex-direction: column;
   gap: 12px;
   margin-top: 12px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dv-fs-s);
+  line-height: 1.5;
 }
 
 /* Both catalog boxes use the collapsed pricing fill in every state:
@@ -6466,7 +6509,7 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
 
 #model-picker-popup .catalog-chevron{
   flex: 0 0 auto;
-  font-size: 12px;
+  font-size: calc(12 * var(--dv-u));
   color: var(--dd-faint);
   transition: transform 120ms ease;
 }
@@ -6522,8 +6565,8 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 999px;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: calc(10 * var(--dv-u));
+  line-height: 1.4;
   font-weight: 600;
 }
 
@@ -6553,8 +6596,8 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
 
 #model-picker-popup .catalog-unit{
   margin: 0;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--dv-fs-xs);
+  line-height: 1.45;
   color: color-mix(in srgb, var(--vscode-foreground) 82%, var(--picker-surface));
 }
 
@@ -6607,8 +6650,8 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
 
 #model-picker-popup .catalog-promo-note{
   margin: 8px 0 0;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--dv-fs-xs);
+  line-height: 1.45;
   color: var(--vscode-descriptionForeground);
 }
 
@@ -6635,8 +6678,8 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
 #model-picker-popup .catalog-pricing .catalog-tier{
   padding: 0 7px;
   border-radius: 3px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--dv-fs-xs);
+  line-height: 1.45;
   font-weight: 400;
 }
 
@@ -6645,15 +6688,15 @@ body.vscode-high-contrast-light #model-picker-popup .dd-model-tag{
 }
 
 #model-picker-popup .catalog-pricing .catalog-unit{
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--dv-fs-xs);
+  line-height: 1.45;
   color: var(--vscode-descriptionForeground);
 }
 
 #model-picker-popup .catalog-pricing .catalog-prices th,
 #model-picker-popup .catalog-pricing .catalog-prices td{
   padding: 0;
-  line-height: 20px;
+  line-height: 1.65;
 }
 
 #model-picker-popup .catalog-pricing .catalog-prices thead th,

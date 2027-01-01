@@ -23,7 +23,9 @@ import { CliContext, isPlainCliName, listPlugins, listSkills, mcpAdd, mcpVerb, M
 import { withQuerySession } from "../acp/queryClient";
 import { LoadedHook, LoadedRule } from "../acp/types";
 import { checkHealth, loginShellEnv } from "../cli/locate";
+import { readMachineSetting } from "../cli/machineConfig";
 import { listModelFamilies } from "../cli/models";
+import { affectsTypographyConfiguration, readTypography, typographyStyleTag } from "../ui/typography";
 
 // This extension's id, used to filter VS Code's Settings editor when linking out
 // to the settings that control the extension rather than the Devin CLI.
@@ -162,6 +164,10 @@ export class SettingsPanel {
         }
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
+        if (affectsTypographyConfiguration(e)) {
+          const root = this.root();
+          this.post({ type: "settings:typography", typography: readTypography(root ? vscode.Uri.file(root) : undefined) });
+        }
         if (!e.affectsConfiguration("devin")) {
           return;
         }
@@ -225,14 +231,14 @@ export class SettingsPanel {
     if (!this.cliPending) {
       const generation = this.cliGeneration;
       this.cliPending = (async () => {
-        const setting = vscode.workspace.getConfiguration("devin").get<string>("cliPath", "devin") || "devin";
+        const setting = readMachineSetting<string>("cliPath", "devin") || "devin";
         const [health, env] = await Promise.all([checkHealth(setting), loginShellEnv()]);
         if (generation !== this.cliGeneration) {
           // The setting changed while this was running, so it answers for a path the user
           // has already corrected. Another resolve is on its way.
           return;
         }
-        const extra = vscode.workspace.getConfiguration("devin").get<Record<string, string>>("env", {}) || {};
+        const extra = readMachineSetting<Record<string, string>>("env", {}) || {};
         this.cli = { cliPath: health.path || "devin", env: { ...env, ...extra }, cwd: this.root() };
         this.cliResolved = true;
       })();
@@ -349,6 +355,9 @@ export class SettingsPanel {
           return;
         case "settings:openExtensionSettings":
           await this.openExtensionSettings(msg.query ? String(msg.query) : "");
+          return;
+        case "settings:openVsCodeSettings":
+          await vscode.commands.executeCommand("workbench.action.openSettings", msg.query ? String(msg.query) : "");
           return;
         case "settings:clearExtensionModel":
           await this.clearExtensionModel();
@@ -785,6 +794,7 @@ export class SettingsPanel {
       extension: {
         defaultModel: vscode.workspace.getConfiguration("devin").get<string>("defaultModel", "") || ""
       },
+      typography: readTypography(this.root() ? vscode.Uri.file(this.root()!) : undefined),
       instructions: {
         byScope: groups.map((g) => ({ ...g, file: this.ruleFileForDir(g.scope === "user" ? userConfigDir() : g.root!) })),
         // What the agent has really loaded, which is more than the one file per
@@ -1066,6 +1076,7 @@ export class SettingsPanel {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link href="${codiconUri}" rel="stylesheet" />
   <link href="${styleUri}" rel="stylesheet" />
+  ${typographyStyleTag(this.root() ? vscode.Uri.file(this.root()!) : undefined)}
   <title>Devin Settings</title>
 </head>
 <body class="settings-body" data-nonce="${nonce}">

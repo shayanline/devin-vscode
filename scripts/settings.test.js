@@ -233,6 +233,34 @@ test("only CLI settings get a row; an extension setting that overrides one is a 
   assert.strictEqual(h.last().type, "settings:clearExtensionModel");
 });
 
+test("General links out to VS Code font settings and applies live typography updates", () => {
+  const h = createSettings();
+  // No standalone Devin font keys exist, since fonts are edited in VS Code settings.
+  assert.ok(!h.rowKeys().some((k) => /font/i.test(k)));
+
+  h.search("fonts");
+  const rows = h.visibleRows();
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(h.text(rows[0].querySelector(".settings-field-label")), "Fonts and sizes");
+  rows[0].querySelector("button").click();
+  const msg = h.last("settings:openVsCodeSettings");
+  assert.ok(msg, "expected settings:openVsCodeSettings");
+  for (const id of ["chat.fontFamily", "chat.fontSize", "editor.fontSize"]) {
+    assert.ok(msg.query.includes(`@id:${id}`), `missing ${id} in ${msg.query}`);
+  }
+
+  h.send({
+    type: "settings:typography",
+    typography: { fontFamily: "Inter", fontSize: 17, codeFontFamily: "Fira Code", codeFontSize: 15 }
+  });
+  const styleEl = h.document.getElementById("dv-typography");
+  assert.ok(styleEl, "expected #dv-typography in settings webview");
+  assert.match(styleEl.textContent, /--dv-font-family: Inter, var\(--vscode-font-family\);/);
+  assert.match(styleEl.textContent, /--dv-font-size: 17px;/);
+  assert.match(styleEl.textContent, /--dv-code-font-size: 15px;/);
+  assert.deepStrictEqual(h.consoleErrors, []);
+});
+
 test("the override notice is absent when there is no conflict to report", () => {
   const h = createSettings({ empty: true });
   assert.strictEqual(h.document.querySelector(".settings-notice"), null);

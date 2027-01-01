@@ -10,6 +10,8 @@
 //      extension itself live in VS Code settings, and are linked to from here.
 //
 // All untrusted values are written via textContent, never innerHTML.
+import { applyTypography, TYPOGRAPHY_SETTINGS_QUERY } from "../src/ui/typographyStyle";
+
 (function () {
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
@@ -939,11 +941,15 @@
     const link = (label, hint, q) => fieldRow(
       label, [iconBtn("gear", "Open in VS Code settings", () => post("settings:openExtensionSettings", { query: q }))], hint
     );
+    const vscodeLink = (label, hint, q) => fieldRow(
+      label, [iconBtn("gear", "Open in VS Code settings", () => post("settings:openVsCodeSettings", { query: q }))], hint
+    );
     return group("VS Code extension settings", [
       link("All extension settings", "Everything that controls this extension rather than the Devin CLI.", ""),
       link("Session defaults", "The mode and model new chats start with.", "default"),
       link("Thinking display", "Whether and how the reasoning stream is shown.", "thinking"),
-      link("Checkpoints and editing", "Restore points, edit requests, and file change summaries.", "checkpoints")
+      link("Checkpoints and editing", "Restore points, edit requests, and file change summaries.", "checkpoints"),
+      vscodeLink("Fonts and sizes", "Chat, panel, and code fonts follow VS Code's chat and editor font settings.", TYPOGRAPHY_SETTINGS_QUERY)
     ]);
   }
 
@@ -1083,11 +1089,16 @@
     if (!m) return;
     if (m.type === "settings:data") {
       data = m.data;
+      if (data && "typography" in data) {
+        applyTypography(document, data.typography);
+      }
       loading.classList.add("hidden");
       content.classList.remove("hidden");
       clearBusy();
       closePending();
       render();
+    } else if (m.type === "settings:typography") {
+      applyTypography(document, m.typography);
     } else if (m.type === "settings:idle") {
       // The host finished without changing anything (a confirmation was declined),
       // so release the control that was waiting on it.
