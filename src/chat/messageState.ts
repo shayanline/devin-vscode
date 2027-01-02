@@ -14,6 +14,7 @@ export interface PendingMessage {
   kind: PendingKind;
   text: string;
   implicit: ContentBlock[];
+  implicitDismissed?: boolean;
   attachments: Staged[];
 }
 export interface ShownAttachment {
@@ -171,6 +172,7 @@ function validPending(item: unknown): item is PendingMessage {
     && (item.kind === "queue" || item.kind === "steer")
     && isString(item.text) && item.text.length > 0
     && Array.isArray(item.implicit) && item.implicit.every(validBlock)
+    && (item.implicitDismissed === undefined || typeof item.implicitDismissed === "boolean")
     && Array.isArray(item.attachments) && item.attachments.every(validStaged);
 }
 

@@ -218,6 +218,7 @@ export interface RuntimeTransfer {
   rt: Runtime;
   // Files and images staged in the composer but not sent yet.
   attachments: Staged[];
+  implicitDismissed: boolean;
   permissions: [string, { resolve: (res: RequestPermissionResult) => void; rid: string }][];
   elicitations: [string, { resolve: (res: unknown) => void; rid: string }][];
   // Which models cannot read an image, which the agent only reports when it lists
@@ -479,9 +480,9 @@ export class ChatController implements AcpHost {
   // root so it survives the window, the process and a move between surfaces.
   private readonly messageStore: MessageStateStore;
 
-  // Whether the active editor file is sent as implicit context (VS Code's
-  // current-file behaviour). Mirrored to the composer as a pill.
-  private implicitEnabled = true;
+  private implicitEnabled: boolean;
+  // Dismissal belongs to one draft. The new chat box has no session id yet.
+  private readonly implicitDismissed = new Set<string | undefined>();
   private implicitTimer?: NodeJS.Timeout;
   private changeListSub?: vscode.Disposable;
   private changeResolveSub?: vscode.Disposable;
@@ -512,13 +513,13 @@ export class ChatController implements AcpHost {
     // Stored per controller so an editor/window surface cleans them up on close.
     this.ownDisposables.push(
       vscode.window.onDidChangeActiveTextEditor((e) => {
-        this.postImplicitContext();
+        if (this.showImplicitContext) this.postImplicitContext();
         // Which file the user is looking at, so "this file" means something and the
         // agent stops having to ask or guess.
         if (e) this.sendDocumentEvent("didFocus", e.document);
       }),
       vscode.window.onDidChangeTextEditorSelection((e) => {
-        if (e.textEditor === vscode.window.activeTextEditor) this.scheduleImplicitPost();
+        if (this.showImplicitContext && e.textEditor === vscode.window.activeTextEditor) this.scheduleImplicitPost();
       }),
       vscode.workspace.onDidOpenTextDocument((d) => this.sendDocumentEvent("didOpen", d)),
       vscode.workspace.onDidCloseTextDocument((d) => this.sendDocumentEvent("didClose", d)),
@@ -528,13 +529,23 @@ export class ChatController implements AcpHost {
       vscode.workspace.onDidChangeTextDocument((e) => {
         if (e.document.isDirty) this.scheduleDirtyEvent(e.document);
       }),
-      // Every panel preference rides on the capabilities message, so a setting
-      // changed in the Settings editor applies to an open chat straight away
-      // instead of waiting for the next session event.
+      // Apply settings to open chats without waiting for the next session event.
       vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("devin.implicitContext.enabled")) {
+          const enabled = this.cfg().get<boolean>("implicitContext.enabled", true);
+          if (enabled !== this.implicitEnabled) {
+            this.implicitEnabled = enabled;
+            this.implicitDismissed.clear();
+            this.postImplicitContext();
+          }
+        }
         if (e.affectsConfiguration("devin") || affectsTypographyConfiguration(e)) this.postCapabilities();
       })
     );
+  }
+
+  private get showImplicitContext(): boolean {
+    return this.implicitEnabled && !this.implicitDismissed.has(this.activeId);
   }
 
   private scheduleImplicitPost(): void {
@@ -547,7 +558,12 @@ export class ChatController implements AcpHost {
   // Tell the webview about the active editor file (and selection range) so it
   // can render the implicit-context pill.
   private postImplicitContext(): void {
-    const ed = vscode.window.activeTextEditor;
+    if (this.implicitTimer) {
+      clearTimeout(this.implicitTimer);
+      this.implicitTimer = undefined;
+    }
+    const enabled = this.showImplicitContext;
+    const ed = enabled ? vscode.window.activeTextEditor : undefined;
     let file: { path: string; name: string; line1?: number; line2?: number } | null = null;
     if (ed && ed.document.uri.scheme === "file") {
       const doc = ed.document;
@@ -560,7 +576,7 @@ export class ChatController implements AcpHost {
         line2: hasSel ? sel.end.line + 1 : undefined
       };
     }
-    this.post({ type: "implicitContext", file, enabled: this.implicitEnabled });
+    this.post({ type: "implicitContext", file, enabled });
   }
 
   // Tell the live agent what the user is doing in the editor. This is the half of
@@ -669,6 +685,7 @@ export class ChatController implements AcpHost {
   // (a session's own, or the "new chat" box when there is none). The id travels
   // with it so a late arrival for a session already left is ignored.
   private postDraft(): void {
+    this.postImplicitContext();
     this.post({ type: "draft", id: this.activeId || null, text: this.store.draft(this.activeId) });
   }
 
@@ -1027,6 +1044,7 @@ export class ChatController implements AcpHost {
     }
     this.navigationVersion++;
     this.activeId = undefined;
+    this.postImplicitContext();
     if (this.kind === "view") {
       this.store.setViewing(undefined);
       this.post({ type: "body", body: "list" });
@@ -1067,6 +1085,7 @@ export class ChatController implements AcpHost {
     const transfer: RuntimeTransfer = {
       rt,
       attachments: this.stagedFor(id),
+      implicitDismissed: this.implicitDismissed.has(id),
       permissions: take(this.permissionResolvers),
       elicitations: take(this.elicitationResolvers),
       modelImages: [...this.modelImageSupport],
@@ -1076,6 +1095,7 @@ export class ChatController implements AcpHost {
     // and whichever surface shows it next reads it back the same way a reload does, which
     // is why the post below must not put an empty entry back in its place.
     this.staged.delete(this.stagedKey(id));
+    this.implicitDismissed.delete(id);
     if (visible) {
       this.postStaged();
     }
@@ -1093,6 +1113,7 @@ export class ChatController implements AcpHost {
       this.navigationVersion++;
       this.activeId = undefined;
       if (this.kind === "view") {
+        this.postImplicitContext();
         this.store.setViewing(undefined);
         this.post({ type: "busy", value: false });
         this.post({ type: "body", body: "list" });
@@ -1149,6 +1170,7 @@ export class ChatController implements AcpHost {
     // This surface is responsible for stopping it now.
     this.spawnedRuntimes.add(rt);
     this.activeId = rt.id;
+    if (transfer.implicitDismissed) this.implicitDismissed.add(rt.id);
     const remembered = this.rememberSession(rt.id, rt.cwd, rt);
     this.markVisible(rt.id);
     this.ensureIdleTimer();
@@ -1867,8 +1889,8 @@ export class ChatController implements AcpHost {
           await this.addContext();
           return;
         case "setImplicit":
-          this.implicitEnabled = !!msg.enabled;
-          await this.cfg().update("implicitContext.enabled", this.implicitEnabled, vscode.ConfigurationTarget.Workspace);
+          if (msg.enabled) this.implicitDismissed.delete(this.activeId);
+          else this.implicitDismissed.add(this.activeId);
           this.postImplicitContext();
           return;
         case "attachImage":
@@ -1933,7 +1955,6 @@ export class ChatController implements AcpHost {
     // with no session list and no back button), so it is settled before anything
     // is drawn rather than waiting for the first session to load.
     this.postCapabilities();
-    this.postImplicitContext();
     // A prompt left half written before the window closed is put straight back.
     this.postDraft();
     // The CLI health check spawns a login shell and calls the CLI, which can
@@ -2208,6 +2229,7 @@ export class ChatController implements AcpHost {
           && this.navigationVersion === navigationVersion
           && this.activeId === undefined;
         if (claimed) {
+          if (this.implicitDismissed.delete(undefined)) this.implicitDismissed.add(rt.id);
           this.activeId = rt.id;
           this.currentMode = undefined;
           this.currentModel = undefined;
@@ -2467,6 +2489,7 @@ export class ChatController implements AcpHost {
     // own edits tracked; the clear below starts this chat with an empty one. What
     // was staged in the "new chat" box comes with it: that is what it was for.
     this.activeId = undefined;
+    this.postImplicitContext();
     await this.loadStaged(undefined);
     if (this.closed || this.navigationVersion !== navigationVersion) {
       return;
@@ -3728,6 +3751,7 @@ export class ChatController implements AcpHost {
     if (this.activeId === id) {
       this.navigationVersion++;
       this.activeId = undefined;
+      this.postImplicitContext();
       this.post({ type: "clear" });
     }
     this.broadcastStatuses();
@@ -4288,11 +4312,11 @@ export class ChatController implements AcpHost {
     return held;
   }
 
-  // Put them back, for a send that could not go through: the text is handed back to
-  // the composer the same way, and the two belong together.
-  private restoreStaged(id: string | undefined, items: Staged[]): void {
-    if (items.length) {
-      this.staged.set(this.stagedKey(id), items);
+  // Put the draft's context back when a send could not go through.
+  private restoreComposerContext(id: string | undefined, message: PendingMessage): void {
+    if (message.implicitDismissed) this.implicitDismissed.add(id);
+    if (message.attachments.length) {
+      this.staged.set(this.stagedKey(id), message.attachments);
       this.stagedChanged(id);
     }
   }
@@ -4348,6 +4372,7 @@ export class ChatController implements AcpHost {
   // Forget what was staged for a chat, here and on disk: a chat that has been deleted, or
   // the "new chat" box once what was in it has been carried into a real chat.
   private async dropStaged(id?: string): Promise<void> {
+    this.implicitDismissed.delete(id);
     this.staged.delete(this.stagedKey(id));
     const file = this.attachmentsFile(id);
     if (file) {
@@ -4833,21 +4858,17 @@ export class ChatController implements AcpHost {
     // clearing the draft and then returning is how a message disappears.
     const draftFor = startNew ? undefined : this.activeId;
     this.store.setDraft(draftFor, "");
-    // Taken from the chat this message was written in, not from whatever is on screen
-    // by the time it goes out: waking a chat and creating one both take seconds, and the
-    // user can open another one while they run. Taken now rather than cleared later, so a
-    // second message written in the meantime cannot pick up the same files.
-    const staged = this.takeStaged(draftFor);
     // The whole message is captured before the first await, so the context it
     // carries is the one it was written with, not whatever the editor shows once
     // a wake or a create has finished.
-    const message = this.pendingMessage(text, staged, kind);
+    const message = this.pendingMessage(text, draftFor, kind);
     const giveBack = (why?: string) => {
       this.store.setDraft(draftFor, message.text);
-      this.restoreStaged(draftFor, message.attachments);
+      this.restoreComposerContext(draftFor, message);
       // Only paint the recovery into the composer this send still owns.
       const owns = draftFor ? this.activeId === draftFor : this.navigationVersion === navigationVersion;
       if (owns) {
+        if (message.implicitDismissed) this.postImplicitContext();
         this.post({ type: "draft", id: draftFor || null, text: message.text });
         if (why) {
           this.post({ type: "error", text: why });
@@ -5073,7 +5094,7 @@ export class ChatController implements AcpHost {
           // this state is the draft posted.
           const owner = rt.owner;
           if (owner.messageStore.owns(rt.id, rt.messages)) {
-            owner.restoreStaged(rt.id, message.attachments);
+            owner.restoreComposerContext(rt.id, message);
             if (owner.activeId === rt.id) {
               owner.postDraft();
             }
@@ -5155,8 +5176,15 @@ export class ChatController implements AcpHost {
   // Snapshot a message the moment it is submitted: the implicit context and the
   // staged attachments it was written with, its text, and what it is (a queue
   // entry, or a steer into the running turn).
-  private pendingMessage(text: string, attachments: Staged[], kind: PendingKind = "queue"): PendingMessage {
-    return { id: crypto.randomUUID(), kind, text, implicit: this.buildImplicitBlocks(), attachments };
+  private pendingMessage(text: string, draftFor: string | undefined, kind: PendingKind = "queue"): PendingMessage {
+    const attachments = this.takeStaged(draftFor);
+    const dismissed = this.implicitDismissed.delete(draftFor);
+    if (dismissed && draftFor === this.activeId) this.postImplicitContext();
+    return {
+      id: crypto.randomUUID(), kind, text, attachments,
+      implicit: dismissed ? [] : this.buildImplicitBlocks(),
+      implicitDismissed: dismissed || undefined
+    };
   }
   // The queued message currently being edited in the composer, if any. The queue
   // still drains past it: only that one message is held back when it is chosen,
@@ -5201,7 +5229,7 @@ export class ChatController implements AcpHost {
       return;
     }
     this.store.setDraft(this.activeId, "");
-    const message = this.pendingMessage(text, this.takeStaged(this.activeId), "queue");
+    const message = this.pendingMessage(text, this.activeId);
     this.enqueueMessage(rt, message);
     rt.runNextId = message.id;
     // A load in flight is not a turn to cancel: the priority pick waits for it,
@@ -5912,7 +5940,7 @@ export class ChatController implements AcpHost {
     // retargets where the recovered draft and files land.
     const owner0 = rt?.owner ?? this;
     const resend = text
-      ? owner0.pendingMessage(text, owner0.takeStaged(sessionId))
+      ? owner0.pendingMessage(text, sessionId)
       : undefined;
     const ownerNow = () => this.checkpointRuntime(sessionId)?.owner ?? rt?.owner ?? this;
     const giveBack = () => {
@@ -5923,7 +5951,7 @@ export class ChatController implements AcpHost {
       const held = owner.store.draft(sessionId);
       const recovered = held && held !== resend.text ? `${resend.text}\n\n${held}` : resend.text;
       owner.store.setDraft(sessionId, recovered);
-      owner.restoreStaged(sessionId, resend.attachments);
+      owner.restoreComposerContext(sessionId, resend);
       // Only paint the recovered draft into the composer this rewind still owns.
       if (owner.activeId === sessionId) {
         owner.postDraft();

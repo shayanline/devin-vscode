@@ -3966,7 +3966,7 @@ test("session lifecycle: a superseded activation does not post the old session's
       options: [{ optionId: "allow_once", name: "Allow", kind: "allow_once" }]
     });
     permission.catch(() => {});
-    h.controller.enqueueMessage(rtA, h.controller.pendingMessage("queued words", [], "queue"));
+    h.controller.enqueueMessage(rtA, h.controller.pendingMessage("queued words", rtA.id));
     const headsBefore = h.agentSaw("_cognition.ai/revert/listSteps").length;
 
     // Reactivate A while the agent's delay holds its turn head read open, then
@@ -4583,7 +4583,7 @@ test("checkpoint identity: a rewind refused at readiness still releases the send
     // A send typed through the composer would be refused at the same readiness
     // gate, so the queued message is put where handleSend would have put it:
     // on the runtime's queue, behind the rewind's lock.
-    h.controller.enqueueMessage(rt, h.controller.pendingMessage("queued behind", []));
+    h.controller.enqueueMessage(rt, h.controller.pendingMessage("queued behind", rt.id));
     await h.settle(150);
     assert.strictEqual(h.agentSaw("session/prompt").filter((m) => lastPromptText(m) === "queued behind").length, 0,
       "the queued send went out while the rewind held the lock");
@@ -6530,5 +6530,116 @@ for (const action of ["remove", "edit", "retry"]) {
     }
   });
 }
+
+function focusFile(h, name, selected = "") {
+  const vscode = globalThis.__dvVscode;
+  vscode.window.activeTextEditor = {
+    document: { uri: vscode.Uri.file(path.join(h.cwd, name)), languageId: "typescript", getText: () => selected },
+    selection: { isEmpty: !selected, start: { line: 0 }, end: { line: 1 } }
+  };
+  vscode.window.__fire.editorChanged.fire(vscode.window.activeTextEditor);
+}
+
+test("implicit context follows the setting and dismissal only affects one message", posixOnly, async () => {
+  const h = createChat({ promptDelay: 1 });
+  const vscode = globalThis.__dvVscode;
+  const getConfiguration = vscode.workspace.getConfiguration;
+  const writes = [];
+  vscode.workspace.getConfiguration = (section) => ({
+    ...getConfiguration(section),
+    update: async (key) => writes.push(key)
+  });
+  const configure = (enabled) => {
+    globalThis.__dvConfig["implicitContext.enabled"] = enabled;
+    vscode.window.__fire.configChanged.fire({
+      affectsConfiguration: (s) => s === "devin" || s === "devin.implicitContext.enabled"
+    });
+  };
+  try {
+    focusFile(h, "file.ts");
+    await h.ready();
+    assert.strictEqual(h.last("implicitContext").file, null);
+    configure(true);
+    assert.strictEqual(h.last("implicitContext").file.name, "file.ts");
+
+    await h.webview._handler({ type: "setImplicit", enabled: false });
+    focusFile(h, "other.ts", "selected code");
+    assert.strictEqual(h.last("implicitContext").file, null);
+    await h.webview._handler({ type: "attachImage", name: "notes.png", mime: "image/png", data: PNG });
+    await h.webview._handler({ type: "send", text: "first", newSession: true });
+    assert.deepStrictEqual(h.agentSaw("session/prompt")[0].params.prompt.map((b) => b.type), ["image", "text"]);
+    assert.strictEqual(h.last("implicitContext").file.name, "other.ts");
+    await h.webview._handler({ type: "send", text: "second" });
+    assert.match(h.agentSaw("session/prompt")[1].params.prompt[0].text, /selected code/);
+
+    configure(false);
+    const count = h.postsOf("implicitContext").length;
+    focusFile(h, "last.ts");
+    assert.strictEqual(h.postsOf("implicitContext").length, count, "disabled context ignores editor changes");
+    await h.webview._handler({ type: "send", text: "third" });
+    assert.deepStrictEqual(h.agentSaw("session/prompt")[2].params.prompt, [{ type: "text", text: "third" }]);
+    assert.strictEqual(h.last("implicitContext").file, null);
+    configure(true);
+    assert.strictEqual(h.last("implicitContext").file.name, "last.ts");
+    assert.ok(!writes.includes("implicitContext.enabled"), "dismissal never writes VS Code settings");
+  } finally {
+    vscode.workspace.getConfiguration = getConfiguration;
+    vscode.window.activeTextEditor = undefined;
+    await h.dispose();
+  }
+});
+
+test("implicit context is captured separately for consecutive queued messages", posixOnly, async () => {
+  const h = createChat({ promptGate: true, config: { "implicitContext.enabled": true } });
+  try {
+    await h.ready();
+    const id = await h.startChat("working");
+    focusFile(h, "original.ts");
+    h.send({ type: "setImplicit", enabled: false });
+    h.send({ type: "send", text: "without file" });
+    h.send({ type: "send", text: "with file" });
+    assert.ok(await h.until(() => h.last("queued")?.items.length === 2));
+    focusFile(h, "later.ts");
+    h.releasePrompt(id, 1);
+    h.releasePrompt(id, 2);
+    h.releasePrompt(id, 3);
+    assert.ok(await h.until(() => h.promptCount() === 3));
+    const [, first, second] = h.agentSaw("session/prompt");
+    assert.deepStrictEqual(first.params.prompt, [{ type: "text", text: "without file" }]);
+    assert.strictEqual(second.params.prompt[0].name, "original.ts");
+  } finally {
+    globalThis.__dvVscode.window.activeTextEditor = undefined;
+    await h.dispose();
+  }
+});
+
+test("implicit context dismissal stays with a draft across chat switches and a failed send", posixOnly, async () => {
+  const h = createChat({ promptDelay: 1, config: { "implicitContext.enabled": true } });
+  try {
+    await h.ready();
+    focusFile(h, "active.ts");
+    await h.webview._handler({ type: "send", newSession: true, text: "first chat" });
+    const id = h.activeId();
+    await h.webview._handler({ type: "setImplicit", enabled: false });
+    await h.webview._handler({ type: "leaveToList" });
+    assert.strictEqual(h.last("implicitContext").file.name, "active.ts");
+    await h.webview._handler({ type: "activateSession", id });
+    assert.strictEqual(h.last("implicitContext").file, null);
+
+    const rt = h.controller.runtimes.get(id);
+    const prompt = rt.client.prompt;
+    rt.client.prompt = async () => { throw new h.AcpRequestNotSentError("not sent"); };
+    await h.webview._handler({ type: "send", text: "try again" });
+    rt.client.prompt = prompt;
+    assert.strictEqual(h.last("draft").text, "try again");
+    assert.strictEqual(h.last("implicitContext").file, null);
+    await h.webview._handler({ type: "send", text: "try again" });
+    assert.deepStrictEqual(h.agentSaw("session/prompt").at(-1).params.prompt, [{ type: "text", text: "try again" }]);
+    assert.strictEqual(h.last("implicitContext").file.name, "active.ts");
+  } finally {
+    globalThis.__dvVscode.window.activeTextEditor = undefined;
+    await h.dispose();
+  }
+});
 
 test.after(() => cleanup());

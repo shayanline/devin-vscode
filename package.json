@@ -536,7 +536,7 @@
         "devin.implicitContext.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Include the active editor file (or its selection) as implicit context, shown as a pill in the composer. Toggle it per message from the pill."
+          "description": "Include the active file or selection with each message. Remove it in the composer to skip it for one message, or turn this setting off to hide it entirely."
         },
         "devin.inlineReferences.style": {
           "type": "string",
