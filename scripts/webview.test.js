@@ -3346,13 +3346,13 @@ test("scrolling back through a thought is not undone by the next one", async () 
   // The reader scrolls up inside it to read back through the chain.
   box.scrollTop = 300;
   h.post({ type: "thoughtChunk", text: "\n\nSecond, that means the rename has to cover them too." });
-  await h.settle(30);
+  const secondRendered = await h.until(() => box.textContent.includes("Second, that means"));
   const afterScrollingUp = box.scrollTop;
 
   // And back at the bottom, where it should follow the newest thought again.
   box.scrollTop = 800;
   h.post({ type: "thoughtChunk", text: "\n\nThird, the tests pin the old names." });
-  await h.settle(30);
+  const thirdRendered = await h.until(() => box.textContent.includes("Third, the tests"));
   const afterReturning = box.scrollTop;
 
   // Ending the thought stops the timer ticking its label, which is what keeps the
@@ -3361,6 +3361,8 @@ test("scrolling back through a thought is not undone by the next one", async () 
   h.post({ type: "busy", value: false });
   await h.settle(10);
 
+  assert.ok(secondRendered, "The second thought renders before its scroll position is read.");
+  assert.ok(thirdRendered, "The third thought renders before its scroll position is read.");
   assert.strictEqual(afterScrollingUp, 300, "the box stays where the reader left it");
   assert.strictEqual(afterReturning, 1000, "and follows again once they are back at the bottom");
   assert.strictEqual(h.errors().length, 0);

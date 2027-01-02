@@ -94,6 +94,9 @@ interface Runtime {
   mode?: string;
   model?: string;
   configOptions?: ConfigOption[];
+  // Keep the last reported controls for display when later snapshots omit them.
+  thoughtConfig?: ConfigOption;
+  speedConfig?: ConfigOption;
   // Permission/elicitation requests from a background session, re-surfaced to
   // the webview when the session is next opened. Several can be outstanding at
   // once, so this is a queue rather than a single slot.
@@ -2787,8 +2790,8 @@ export class ChatController implements AcpHost {
     this.postDraft();
     this.currentMode = rt.mode;
     this.currentModel = rt.model;
-    this.currentThoughtLevel = thoughtOption(rt.configOptions)?.currentValue as string | undefined;
-    this.currentSpeed = speedOption(rt.configOptions)?.currentValue as string | undefined;
+    this.currentThoughtLevel = (thoughtOption(rt.configOptions) || rt.thoughtConfig)?.currentValue as string | undefined;
+    this.currentSpeed = (speedOption(rt.configOptions) || rt.speedConfig)?.currentValue as string | undefined;
     this.postCapabilities();
     this.postModelOptions(rt.model || "adaptive", rt.configOptions);
     if (rt.mode) {
@@ -3766,20 +3769,20 @@ export class ChatController implements AcpHost {
     const byId = new Map((activeOptions || []).map((o) => [o.id, o]));
     const modeOpt = byId.get("mode");
     const modelOpt = byId.get("model");
-    const thoughtOpt = thoughtOption(activeOptions);
-    const speedOpt = speedOption(activeOptions);
     const mode = typeof modeOpt?.currentValue === "string" ? modeOpt.currentValue : currentModeId;
     const model = typeof modelOpt?.currentValue === "string" ? modelOpt.currentValue : undefined;
-    // When the agent reports config options but thought_level is absent (the
-    // model does not support it), pass "" so showOptions clears the stale value
-    // left by a previous model. undefined means "not reported at all" (e.g. no
-    // options yet), so the old value is preserved.
+    const sameModel = !model || model === rt?.model;
+    const thoughtOpt = thoughtOption(activeOptions) || (sameModel ? rt?.thoughtConfig : undefined);
+    const speedOpt = speedOption(activeOptions) || (sameModel ? rt?.speedConfig : undefined);
+    // A different model with no reported control must clear the old selection.
     const thoughtLevel = typeof thoughtOpt?.currentValue === "string"
       ? thoughtOpt.currentValue
       : activeOptions ? "" : undefined;
     const speed = typeof speedOpt?.currentValue === "string" ? speedOpt.currentValue : activeOptions ? "" : undefined;
     if (rt) {
       rt.configOptions = activeOptions;
+      rt.thoughtConfig = thoughtOpt;
+      rt.speedConfig = speedOpt;
       rt.mode = mode || rt.mode;
       rt.model = model || rt.model;
     }
@@ -3815,8 +3818,10 @@ export class ChatController implements AcpHost {
   private postModelOptions(currentModel: string, options = this.active()?.configOptions): void {
     if (this.pendingModelConfig && this.pendingModelConfig.rt === this.active()) return;
     const families = cachedFamilies();
-    const thought = thoughtOption(options);
-    const speed = speedOption(options);
+    const rt = this.active();
+    const sameModel = rt?.model === currentModel;
+    const thought = thoughtOption(options) || (sameModel ? rt?.thoughtConfig : undefined);
+    const speed = speedOption(options) || (sameModel ? rt?.speedConfig : undefined);
     const payload = {
       type: "options",
       modes: this.modes,
@@ -3825,9 +3830,9 @@ export class ChatController implements AcpHost {
       currentModel,
       modelChoices: groupedModelChoices(options),
       sessionConfig: options !== undefined,
-      thoughtLevels: configChoices(thought),
+      thoughtLevels: thought ? configChoices(thought) : undefined,
       currentThoughtLevel: typeof thought?.currentValue === "string" ? thought.currentValue : this.currentThoughtLevel || "",
-      speedOptions: configChoices(speed),
+      speedOptions: speed ? configChoices(speed) : undefined,
       currentSpeed: typeof speed?.currentValue === "string" ? speed.currentValue : this.currentSpeed || ""
     };
     if (families.length) {
@@ -3897,8 +3902,8 @@ export class ChatController implements AcpHost {
     const mode = live?.mode || this.currentMode || readMachineSetting<string>("defaultMode", DEFAULT_MODE);
     const model = live?.model || this.currentModel || this.cfg().get<string>("defaultModel", "");
     const options = live?.configOptions;
-    const thought = thoughtOption(options);
-    const speed = speedOption(options);
+    const thought = thoughtOption(options) || live?.thoughtConfig;
+    const speed = speedOption(options) || live?.speedConfig;
     const payload = {
       type: "options",
       modes: this.modes,
@@ -3907,9 +3912,9 @@ export class ChatController implements AcpHost {
       currentModel: model || "adaptive",
       modelChoices: groupedModelChoices(options),
       sessionConfig: options !== undefined,
-      thoughtLevels: configChoices(thought),
+      thoughtLevels: thought ? configChoices(thought) : undefined,
       currentThoughtLevel: typeof thought?.currentValue === "string" ? thought.currentValue : "",
-      speedOptions: configChoices(speed),
+      speedOptions: speed ? configChoices(speed) : undefined,
       currentSpeed: typeof speed?.currentValue === "string" ? speed.currentValue : this.currentSpeed || this.cfg().get<string>("defaultSpeed", "")
     };
     this.store.cacheOptions(payload);
@@ -4073,13 +4078,15 @@ export class ChatController implements AcpHost {
       const options = rt?.configOptions;
       const modelOpt = options?.find((option) => option.id === "model" || option.category === "model");
       const modeOpt = options?.find((option) => option.id === "mode" || option.category === "mode");
+      const thoughtOpt = thoughtOption(options) || rt?.thoughtConfig;
+      const speedOpt = speedOption(options) || rt?.speedConfig;
       const confirmedMode = typeof modeOpt?.currentValue === "string" ? modeOpt.currentValue : rt?.mode;
       const confirmedModel = typeof modelOpt?.currentValue === "string" ? modelOpt.currentValue : (failure ? previousModel : this.currentModel) || resolved.model;
-      const confirmedThought = typeof thoughtOption(options)?.currentValue === "string"
-        ? thoughtOption(options)?.currentValue as string
+      const confirmedThought = typeof thoughtOpt?.currentValue === "string"
+        ? thoughtOpt.currentValue
         : options ? "" : (failure ? previousThought : this.currentThoughtLevel);
-      const confirmedSpeed = typeof speedOption(options)?.currentValue === "string"
-        ? speedOption(options)?.currentValue as string
+      const confirmedSpeed = typeof speedOpt?.currentValue === "string"
+        ? speedOpt.currentValue
         : options ? "" : (failure ? previousSpeed : this.currentSpeed);
       if (rt && options) {
         rt.mode = typeof modeOpt?.currentValue === "string" ? modeOpt.currentValue : rt.mode;
@@ -4114,9 +4121,11 @@ export class ChatController implements AcpHost {
         if (accepted.length && fusionModelKey(model) && !accepted.includes(model)) {
           throw new Error("This Fusion sub model configuration is not supported by the current ACP session.");
         }
-        // Changing the model resets effort and speed, so restore both before
-        // acknowledging the queued selection.
-        let result = confirmed?.currentValue === model
+        // Refresh missing controls even for the same model. A model change resets
+        // effort and speed, so restore both before acknowledging the selection.
+        const controlsMissing = (!!thoughtLevel && !thoughtOption(rt.configOptions))
+          || (!!speed && !speedOption(rt.configOptions));
+        let result = confirmed?.currentValue === model && !controlsMissing
           ? { configOptions: rt.configOptions }
           : await rt.client.setConfigOption(rt.id, "model", model);
         this.publishOptions(rt, result.configOptions);
@@ -4144,8 +4153,8 @@ export class ChatController implements AcpHost {
     if (gen !== this.modelGen) return;
     const appliedOptions = rt?.configOptions;
     const appliedModelOpt = appliedOptions?.find((option) => option.id === "model" || option.category === "model");
-    const appliedThoughtOpt = thoughtOption(appliedOptions);
-    const appliedSpeedOpt = speedOption(appliedOptions);
+    const appliedThoughtOpt = thoughtOption(appliedOptions) || rt?.thoughtConfig;
+    const appliedSpeedOpt = speedOption(appliedOptions) || rt?.speedConfig;
     const appliedModel = rt ? (typeof appliedModelOpt?.currentValue === "string" ? appliedModelOpt.currentValue : model) : model;
     const appliedThought = rt ? (typeof appliedThoughtOpt?.currentValue === "string" ? appliedThoughtOpt.currentValue : "") : thoughtLevel;
     const appliedSpeed = rt ? (typeof appliedSpeedOpt?.currentValue === "string" ? appliedSpeedOpt.currentValue : "") : speed;

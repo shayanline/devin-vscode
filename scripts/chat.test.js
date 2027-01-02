@@ -101,6 +101,65 @@ test("ACP configuration exposes grouped models and applies thinking effort", pos
   }
 });
 
+test("omitted model controls preserve confirmed settings and refresh on reselection", posixOnly, async () => {
+  const h = createChat({ promptDelay: 5000, config: { defaultMode: "", defaultModel: "", defaultThoughtLevel: "", defaultSpeed: "" } });
+  try {
+    await h.ready();
+    const id = await h.startChat("keep model controls");
+    const rt = h.controller.runtimes.get(id);
+    const initial = h.last("options");
+    const update = (configOptions) => rt.client.emit("update", {
+      sessionId: id, update: { sessionUpdate: "config_option_update", configOptions }
+    });
+    update(rt.configOptions.filter((option) => option.id !== "thought_level" && option.id !== "speed"));
+
+    assert.deepStrictEqual(h.last("options").thoughtLevels, initial.thoughtLevels);
+    assert.deepStrictEqual(h.last("options").speedOptions, initial.speedOptions);
+    assert.strictEqual(h.last("options").currentThoughtLevel, "high");
+    assert.strictEqual(h.last("options").currentSpeed, "standard");
+    assert.ok(!rt.configOptions.some((option) => option.id === "thought_level"), "the wire snapshot still records which controls are currently advertised");
+    await h.controller.publishInitialOptions();
+    assert.strictEqual(h.last("options").currentThoughtLevel, "high");
+    assert.strictEqual(h.last("options").currentSpeed, "standard");
+
+    h.send({ type: "newSession" });
+    assert.ok(await h.until(() => h.activeId() && h.activeId() !== id));
+    h.send({ type: "setFusionModel", model: initial.currentModel, thoughtLevel: "low", speed: "fast", requestId: 600 });
+    assert.ok(await h.until(() => h.postsOf("modelConfigApplied").some((message) => message.requestId === 600)));
+    h.send({ type: "loadSession", id });
+    assert.ok(await h.until(() => h.activeId() === id && h.last("options")?.currentThoughtLevel === "high" && h.last("options")?.currentSpeed === "standard"));
+    assert.ok(!rt.configOptions.some((option) => option.id === "thought_level"), "returning to a running chat restores its display without inventing advertised controls");
+
+    const before = h.agentSaw("session/set_config_option").length;
+    h.send({ type: "setFusionModel", model: initial.currentModel, thoughtLevel: "low", speed: "fast", requestId: 601 });
+    assert.ok(await h.until(() => h.postsOf("modelConfigApplied").some((message) => message.requestId === 601)));
+    assert.deepStrictEqual(
+      h.agentSaw("session/set_config_option").slice(before).map((request) => [request.params.configId, request.params.value]),
+      [["model", initial.currentModel], ["thought_level", "low"], ["speed", "fast"]],
+      "reselection refreshes missing controls before applying their values"
+    );
+    assert.strictEqual(h.last("options").currentThoughtLevel, "low");
+    assert.strictEqual(h.last("options").currentSpeed, "fast");
+
+    const restored = rt.configOptions;
+    update(restored.filter((option) => option.id !== "thought_level" && option.id !== "speed")
+      .map((option) => option.id === "model" ? { ...option, currentValue: "adaptive" } : option));
+    assert.strictEqual(h.last("options").thoughtLevels, undefined);
+    assert.strictEqual(h.last("options").speedOptions, undefined);
+    assert.strictEqual(h.last("options").currentThoughtLevel, "");
+    assert.strictEqual(h.last("options").currentSpeed, "");
+
+    update(restored.map((option) => option.id === "thought_level" || option.id === "speed"
+      ? { ...option, currentValue: "", options: [] } : option));
+    assert.deepStrictEqual(h.last("options").thoughtLevels, []);
+    assert.deepStrictEqual(h.last("options").speedOptions, []);
+    assert.strictEqual(h.last("options").currentThoughtLevel, "");
+    assert.strictEqual(h.last("options").currentSpeed, "");
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("standard ACP tool names reach the webview", posixOnly, async () => {
   const h = createChat({ config: { defaultMode: "", defaultModel: "" } });
   try {

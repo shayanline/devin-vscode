@@ -247,19 +247,17 @@ function installFitSeam(h) {
   let width = 1200;
   Object.defineProperty(toolbar, "clientWidth", { get: () => width, configurable: true });
   const clusterRect = (cluster) => () => {
+    for (const pct of cluster.querySelectorAll(".usage-pct")) stubPct(win, pct);
     const w = clusterW(win, cluster);
     return { width: w, height: 0, top: 0, right: w, bottom: 0, left: 0 };
   };
   Object.defineProperty(left, "getBoundingClientRect", { value: clusterRect(left), configurable: true });
   Object.defineProperty(right, "getBoundingClientRect", { value: clusterRect(right), configurable: true });
-  // Usage must be painted before the seam goes in so its percentages exist
-  // to stub; tests that need the ring post the usage message first.
-  for (const pct of right.querySelectorAll(".usage-pct")) stubPct(win, pct);
   const gap = () => parseFloat(win.getComputedStyle(toolbar).columnGap) || 0;
   // Mirrors fits(): the right border box at rest plus each percentage's
   // hidden content reserve, with no measurement class involved.
   const rightNeed = () => {
-    let w = clusterW(win, right);
+    let w = right.getBoundingClientRect().width;
     for (const pct of right.querySelectorAll(".usage-pct")) {
       w += Math.max(0, pct.scrollWidth - pct.getBoundingClientRect().width);
     }
@@ -328,6 +326,53 @@ test("a longer mode label refits the composer without a width change", async () 
     seam.refit("deep");
     await h.settle(5);
     assert.equal(labelShown(), false, "the host mode update left stale fit classes");
+    assert.equal(h.errors().length, 0);
+  } finally {
+    h.dom.window.close();
+  }
+});
+
+test("usage updates restore effort without reselecting the model", async () => {
+  const h = mount({ currentModel: "gpt-6-astra-high", currentThoughtLevel: "high", modes: MODE_ITEMS });
+  try {
+    await h.settle(10);
+    h.post({ type: "usage", used: 9, size: 100 });
+    const seam = installFitSeam(h);
+    const win = h.window;
+    const doc = h.document;
+    const thinkingDD = doc.getElementById("thinking-dd");
+    const effortBtn = doc.getElementById("effortBtn");
+    const tray = doc.getElementById("model-picker-popup");
+    const mode = "accept-edits";
+
+    seam.setWidth(seam.need() - 1);
+    seam.refit(mode);
+    seam.setWidth(seam.need());
+    seam.refit(mode);
+    await h.settle(5);
+    assert.equal(shown(win, thinkingDD), true, "effort fits beside the shorter percentage");
+
+    h.post({ type: "usage", used: 100, size: 100 });
+    seam.refit(mode);
+    await h.settle(5);
+    assert.equal(shown(win, thinkingDD), false, "a refit hides effort beside the wider percentage");
+
+    h.post({ type: "usage", used: 9, size: 100 });
+    await h.settle(5);
+    assert.equal(shown(win, thinkingDD), true, "the shorter percentage restores effort without another action");
+    assert.equal(shown(win, doc.getElementById("usage")), true);
+    assert.equal(shown(win, doc.getElementById("send")), true);
+
+    h.post({ type: "usage", used: 100, size: 100 });
+    await h.settle(5);
+    assert.equal(shown(win, thinkingDD), false, "a wider percentage also triggers its own refit");
+    h.post({ type: "usage", used: 9, size: 100 });
+    await h.settle(5);
+    effortBtn.click();
+    await h.settle(10);
+    assert.equal(tray.classList.contains("hidden"), false, "the restored effort picker opens normally");
+    assert.equal(effortBtn.getAttribute("aria-expanded"), "true");
+    assert.equal(tray.querySelector(".effort-seg[aria-checked='true']").dataset.effort, "high");
     assert.equal(h.errors().length, 0);
   } finally {
     h.dom.window.close();
