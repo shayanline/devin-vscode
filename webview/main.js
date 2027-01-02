@@ -150,6 +150,7 @@ import { createWorkingMark } from "./workingMark.js";
   // effort list is filed under that family rather than applied to whichever
   // model is on screen. A missing key means not known yet, an empty array
   // means the family really has no efforts.
+  const MODEL_CAPABILITIES_VERSION = 1;
   let thoughtLevelsByFamily = {};
   let speedsByModel = {};
   let reportedThoughtLevels = {};
@@ -318,13 +319,16 @@ import { createWorkingMark } from "./workingMark.js";
   function normalizeCapabilities(raw) {
     const caps = { catalogKey: "", thoughtLevelsByFamily: {}, speedsByModel: {} };
     if (!raw || typeof raw !== "object") return caps;
+    // Older caches treated omitted controls as empty reports.
+    const currentVersion = raw.version === MODEL_CAPABILITIES_VERSION;
     if (typeof raw.catalogKey === "string") caps.catalogKey = raw.catalogKey;
     for (const [key, list] of Object.entries(raw.thoughtLevelsByFamily || {})) {
-      if (Array.isArray(list)) caps.thoughtLevelsByFamily[key] = list.filter((o) => o && typeof o.value === "string");
+      const choices = Array.isArray(list) ? list.filter((o) => o && typeof o.value === "string") : null;
+      if (choices && (choices.length || currentVersion)) caps.thoughtLevelsByFamily[key] = choices;
     }
     for (const [key, entry] of Object.entries(raw.speedsByModel || {})) {
       const choices = Array.isArray(entry?.choices) ? entry.choices.filter((o) => o && typeof o.value === "string") : null;
-      if (choices) caps.speedsByModel[key] = { choices };
+      if (choices && (choices.length || currentVersion)) caps.speedsByModel[key] = { choices };
     }
     return caps;
   }
@@ -337,7 +341,7 @@ import { createWorkingMark } from "./workingMark.js";
     }
     vscode.setState({
       ...(vscode.getState() || {}),
-      modelCapabilities: { catalogKey, thoughtLevelsByFamily, speedsByModel: speeds }
+      modelCapabilities: { version: MODEL_CAPABILITIES_VERSION, catalogKey, thoughtLevelsByFamily, speedsByModel: speeds }
     });
   }
   function variantFor(fam, uid) {
@@ -9696,6 +9700,8 @@ import { createWorkingMark } from "./workingMark.js";
       lastUsage = { ...lastUsage, cost: previous.cost };
     }
     paintUsage();
+    // Percentage text can change the reserved width without resizing the ring.
+    fitComposer();
   }
 
   function paintUsage() {
@@ -10015,8 +10021,8 @@ import { createWorkingMark } from "./workingMark.js";
         }
         if (responseFamily) {
           const key = effortKey(responseFamily, m.currentModel);
-          const levels = Array.isArray(m.thoughtLevels) ? m.thoughtLevels : [];
-          if (key && (m.sessionConfig === true || levels.length)) {
+          const levels = Array.isArray(m.thoughtLevels) ? m.thoughtLevels : undefined;
+          if (key && levels && (m.sessionConfig === true || levels.length)) {
             if (JSON.stringify(thoughtLevelsByFamily[key]) !== JSON.stringify(levels)) capsDirty = true;
             thoughtLevelsByFamily[key] = levels;
           }
@@ -10028,8 +10034,8 @@ import { createWorkingMark } from "./workingMark.js";
           if (key && typeof m.currentThoughtLevel === "string") reportedThoughtLevels[key] = m.currentThoughtLevel;
           if (!pendingModelChange && effortKey(responseFamily, m.currentModel) === effortKey(shownFamily, currentModelUid || m.currentModel) && typeof m.currentThoughtLevel === "string") currentThoughtLevel = m.currentThoughtLevel;
           const speedId = speedKey(responseFamily, m.currentModel);
-          const speedOptions = Array.isArray(m.speedOptions) ? m.speedOptions : [];
-          if (speedId && (m.sessionConfig === true || speedOptions.length)) {
+          const speedOptions = Array.isArray(m.speedOptions) ? m.speedOptions : undefined;
+          if (speedId && speedOptions && (m.sessionConfig === true || speedOptions.length)) {
             const prev = speedsByModel[speedId];
             if (!prev || JSON.stringify(prev.choices) !== JSON.stringify(speedOptions)) capsDirty = true;
             speedsByModel[speedId] = { choices: speedOptions, value: m.currentSpeed };

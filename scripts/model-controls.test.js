@@ -406,6 +406,55 @@ test("bootstrap empty options keep cached support while live empty options persi
   assert.equal(h.errors().length, 0);
 });
 
+test("omitted model capabilities keep effort and Fast visible", () => {
+  const options = {
+    currentModel: "claude-opus-5-5-max-fast", currentThoughtLevel: "max", currentSpeed: "fast", sessionConfig: true
+  };
+  const h = mount(options);
+  h.post(fixture.options({ ...options, thoughtLevels: undefined, speedOptions: undefined }));
+  const tray = openTray(h);
+  h.post(fixture.options({ ...options, thoughtLevels: undefined, speedOptions: undefined }));
+  assert.equal(h.document.querySelector("#model-picker-group").classList.contains("no-effort"), false);
+  assert.ok(rowMain(tray, "claude-opus-5-5").closest(".dd-item").classList.contains("selected"));
+  const action = rowAction(tray, "claude-opus-5-5");
+  assert.ok(action, "the selected model still exposes its effort settings in the list");
+  assert.equal(action.querySelector(".dd-effort-label").textContent.trim(), "Max");
+  assert.ok(action.querySelector(".zap-fill"), "the model list still reports Fast");
+  action.click();
+  assert.deepEqual(segs(tray).map((item) => item.dataset.effort), ["low", "high", "max"]);
+  assert.equal(checkedSeg(tray).dataset.effort, "max");
+  assert.equal(tray.querySelector("#fast-thinking").getAttribute("aria-pressed"), "true");
+  assert.equal(h.errors().length, 0);
+});
+
+test("legacy empty capability caches recover while explicit empty reports survive reload", () => {
+  const options = {
+    currentModel: "claude-opus-5-5-max-fast", currentThoughtLevel: "max", currentSpeed: "fast", sessionConfig: true
+  };
+  const saved = mount(options).state();
+  delete saved.modelCapabilities.version;
+  saved.modelCapabilities.thoughtLevelsByFamily["claude-opus-5-5"] = [];
+  saved.modelCapabilities.speedsByModel["claude-opus-5-5"] = { choices: [] };
+
+  const h = createHarness({ state: saved });
+  h.post({ type: "ready" });
+  h.post({ type: "body", body: "thread" });
+  h.post(fixture.options({ ...options, thoughtLevels: undefined, speedOptions: undefined }));
+  assert.equal(h.document.querySelector("#model-picker-group").classList.contains("no-effort"), false, "old empty caches do not suppress catalogue support");
+  const tray = openTray(h, "effort");
+  assert.equal(checkedSeg(tray).dataset.effort, "max");
+  assert.equal(tray.querySelector("#fast-thinking").getAttribute("aria-pressed"), "true");
+
+  h.post(fixture.options({ ...options, currentThoughtLevel: "", currentSpeed: "", thoughtLevels: [], speedOptions: [] }));
+  const h2 = createHarness({ state: h.state() });
+  h2.post({ type: "ready" });
+  h2.post({ type: "body", body: "thread" });
+  h2.post(fixture.options({ ...options, currentThoughtLevel: "", currentSpeed: "", thoughtLevels: undefined, speedOptions: undefined }));
+  assert.equal(h2.document.querySelector("#model-picker-group").classList.contains("no-effort"), true, "a new explicit empty report remains authoritative");
+  assert.equal(h.errors().length, 0);
+  assert.equal(h2.errors().length, 0);
+});
+
 test("a genuinely different catalogue invalidates cached capability choices", () => {
   const h = mount({ currentModel: "swe-2-medium" });
   assert.ok(openTray(h, "effort").querySelector("#fast-thinking"));
