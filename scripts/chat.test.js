@@ -2927,6 +2927,100 @@ test("a folderless window keeps history in memory only", posixOnly, async () => 
   }
 });
 
+test("Add File to Chat attaches the clicked tab to the restored draft without sending it", posixOnly, async () => {
+  const m = createManager();
+  const vscode = globalThis.__dvVscode;
+  const clicked = vscode.Uri.file(path.join(m.cwd, "other file.ts"));
+  fs.writeFileSync(clicked.fsPath, "const value = 42;");
+  const previous = vscode.window.activeTextEditor;
+  try {
+    vscode.window.activeTextEditor = { document: { uri: vscode.Uri.file(path.join(m.cwd, "active.ts")) } };
+    m.store.add("existing", m.cwd);
+    m.store.setViewing("existing");
+    m.store.setDraft("existing", "unfinished prompt");
+    m.resolveSidebar();
+    const adding = m.manager.addFileToChat(clicked);
+    await m.ready(m.sidebarWebview);
+    await adding;
+
+    assert.strictEqual(m.sidebarController().visibleSession(), "existing");
+    const messages = m.sidebarPosted;
+    const staged = messages.findLast((p) => p.type === "attachments");
+    assert.deepStrictEqual(staged.items.map((a) => a.label), ["other file.ts"]);
+    assert.ok(messages.findLastIndex((p) => p.type === "focusInput") > messages.indexOf(staged));
+    assert.strictEqual(m.store.draft("existing"), "unfinished prompt");
+    assert.ok(!messages.some((p) => p.type === "userMessage"));
+  } finally {
+    vscode.window.activeTextEditor = previous;
+    await m.dispose();
+  }
+});
+
+test("Add File to Chat keeps a pending read with the original chat without moving focus", posixOnly, async () => {
+  const m = createManager();
+  const uri = globalThis.__dvVscode.Uri.file(path.join(m.cwd, "notes.md"));
+  fs.writeFileSync(uri.fsPath, "notes for this chat");
+  try {
+    m.store.add("existing", m.cwd);
+    m.store.setViewing("existing");
+    m.resolveSidebar();
+    await m.ready(m.sidebarWebview);
+    const adding = m.manager.addFileToChat(uri);
+    await m.sidebarWebview._handler({ type: "leaveToList" });
+    await adding;
+    const files = () => m.sidebarPosted.findLast((p) => p.type === "attachments").items.map((a) => a.label);
+    assert.deepStrictEqual(files(), [], "the new chat box stays empty");
+    assert.ok(!m.sidebarPosted.some((p) => p.type === "focusInput"));
+
+    await m.sidebarWebview._handler({ type: "activateSession", id: "existing" });
+    assert.deepStrictEqual(files(), ["notes.md"]);
+  } finally {
+    await m.dispose();
+  }
+});
+
+test("Add File to Chat replaces the matching implicit file in the composer and the prompt", posixOnly, async () => {
+  const h = createChat({ promptGate: true, config: { "implicitContext.enabled": true } });
+  const vscode = globalThis.__dvVscode;
+  const uri = vscode.Uri.file(path.join(h.cwd, "main.ts"));
+  fs.writeFileSync(uri.fsPath, "explicit contents");
+  try {
+    focusFile(h, "main.ts");
+    await h.ready();
+    await h.controller.attachUri(uri);
+    assert.strictEqual(h.last("implicitContext").file, null);
+    const [file] = h.last("attachments").items;
+    focusFile(h, path.join("src", "main.ts"));
+    assert.strictEqual(h.last("implicitContext").file.path, path.join(h.cwd, "src", "main.ts"));
+    focusFile(h, "main.ts");
+    assert.strictEqual(h.last("implicitContext").file, null);
+    h.send({ type: "removeAttachment", id: file.id });
+    assert.strictEqual(h.last("implicitContext").file.path, uri.fsPath);
+
+    await h.controller.attachUri(uri);
+    const id = await h.startChat("read this");
+    const blocks = h.agentSaw("session/prompt")[0].params.prompt;
+    assert.deepStrictEqual(blocks.map((b) => b.type), ["resource", "text"]);
+    assert.strictEqual(blocks[0].resource.text, "explicit contents");
+    assert.strictEqual(h.last("implicitContext").file.path, uri.fsPath);
+
+    // A queued message can acquire an explicit file after its editor context was captured.
+    h.send({ type: "send", text: "queued" });
+    assert.ok(await h.until(() => h.last("queued")?.items.length === 1));
+    const queued = h.last("queued").items[0].id;
+    h.send({ type: "queueEditing", id: queued });
+    await h.controller.attachUri(uri);
+    h.send({ type: "editQueued", id: queued, text: "edited" });
+    h.send({ type: "queueEditing", id: null });
+    h.releasePrompt(id, 1).releasePrompt(id, 2);
+    assert.ok(await h.until(() => h.promptCount() === 2));
+    assert.deepStrictEqual(h.agentSaw("session/prompt")[1].params.prompt.map((b) => b.type), ["resource", "text"]);
+  } finally {
+    vscode.window.activeTextEditor = undefined;
+    await h.dispose();
+  }
+});
+
 // The palette command routes through the manager to the surface the user was
 // last in, which the single surface harness cannot express.
 test("the history command follows the last focused owned surface", posixOnly, async () => {

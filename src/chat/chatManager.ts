@@ -321,12 +321,16 @@ export class ChatManager implements vscode.WebviewViewProvider, vscode.WebviewPa
     await chat?.fixProblemsHere();
   }
 
-  // From the explorer's context menu, which passes the file that was clicked, and
-  // from the command palette, which passes nothing and means the active editor.
+  // A tab or Explorer item need not be active. Capture the target before focusing the sidebar.
   async addFileToChat(uri?: vscode.Uri): Promise<void> {
     const target = uri || vscode.window.activeTextEditor?.document.uri;
     if (!target) {
       return;
+    }
+    // Start the read in the current chat before revealing the sidebar can yield to navigation.
+    if (this.sidebar) {
+      this.sidebar.focus();
+      return this.sidebar.attachUri(target);
     }
     const chat = await this.ensureSidebar();
     await chat?.attachUri(target);

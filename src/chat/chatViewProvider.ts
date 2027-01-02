@@ -548,6 +548,10 @@ export class ChatController implements AcpHost {
     return this.implicitEnabled && !this.implicitDismissed.has(this.activeId);
   }
 
+  private hasAttachedFile(attachments: Staged[], uri: string): boolean {
+    return attachments.some(({ block }) => block.type === "resource" && block.resource.uri === uri);
+  }
+
   private scheduleImplicitPost(): void {
     if (this.implicitTimer) {
       clearTimeout(this.implicitTimer);
@@ -569,12 +573,15 @@ export class ChatController implements AcpHost {
       const doc = ed.document;
       const sel = ed.selection;
       const hasSel = !!sel && !sel.isEmpty;
-      file = {
-        path: doc.uri.fsPath,
-        name: path.basename(doc.uri.fsPath),
-        line1: hasSel ? sel.start.line + 1 : undefined,
-        line2: hasSel ? sel.end.line + 1 : undefined
-      };
+      const staged = this.staged.get(this.stagedKey(this.activeId)) || [];
+      if (hasSel || !this.hasAttachedFile(staged, doc.uri.toString())) {
+        file = {
+          path: doc.uri.fsPath,
+          name: path.basename(doc.uri.fsPath),
+          line1: hasSel ? sel.start.line + 1 : undefined,
+          line2: hasSel ? sel.end.line + 1 : undefined
+        };
+      }
     }
     this.post({ type: "implicitContext", file, enabled });
   }
@@ -752,6 +759,7 @@ export class ChatController implements AcpHost {
   // Resolves once the webview is listening, so a session handed to a freshly
   // created surface is not posted into a page that cannot hear it yet.
   private webviewReady = false;
+  private webviewStartup?: Promise<void>;
   // Set when the page this controller was bound to has gone for good (its editor
   // tab closed), so nothing waits on a reply that can never come.
   private webviewGone = false;
@@ -1641,9 +1649,16 @@ export class ChatController implements AcpHost {
   private async onMessage(msg: any): Promise<void> {
     try {
       switch (msg?.type) {
-        case "ready":
-          await this.onWebviewReady();
+        case "ready": {
+          const startup = this.onWebviewReady();
+          this.webviewStartup = startup;
+          try {
+            await startup;
+          } finally {
+            if (this.webviewStartup === startup) this.webviewStartup = undefined;
+          }
           return;
+        }
         case "send":
           await this.handleSend(
             String(msg.text || ""),
@@ -4322,6 +4337,7 @@ export class ChatController implements AcpHost {
   }
 
   private postStaged(): void {
+    if (this.showImplicitContext) this.postImplicitContext();
     this.post({
       type: "attachments",
       // Not `stagedFor`, which would insert an entry: a read must not create one, or a
@@ -4554,6 +4570,7 @@ export class ChatController implements AcpHost {
 
   // The path or, from a drop, the file URI that names it.
   private async addFile(dropped: string): Promise<void> {
+    const draftFor = this.activeId;
     const fsPath = fileFromUri(dropped);
     const ext = path.extname(fsPath).toLowerCase().replace(/^\./, "");
     const imageMime = IMAGE_MIME_BY_EXT[ext];
@@ -4561,7 +4578,7 @@ export class ChatController implements AcpHost {
       // A dropped folder attaches as a listing rather than failing to be read.
       const stat = await fs.promises.stat(fsPath);
       if (stat.isDirectory()) {
-        await this.addDirectory(fsPath);
+        await this.addDirectory(fsPath, draftFor);
         return;
       }
       // An image file (dropped or @-mentioned) is attached inline as base64 so
@@ -4575,18 +4592,18 @@ export class ChatController implements AcpHost {
           return;
         }
         const buf = await fs.promises.readFile(fsPath);
-        this.stagedFor(this.activeId).push({
+        this.stagedFor(draftFor).push({
           id: `att-${crypto.randomUUID()}`,
           label: path.basename(fsPath),
           type: "image",
           block: { type: "image", mimeType: imageMime, data: buf.toString("base64") }
         });
-        this.stagedChanged(this.activeId);
+        this.stagedChanged(draftFor);
         return;
       }
       const raw = await fs.promises.readFile(fsPath, "utf8");
       const text = raw.length > MAX_ATTACH_CHARS ? raw.slice(0, MAX_ATTACH_CHARS) : raw;
-      this.stagedFor(this.activeId).push({
+      this.stagedFor(draftFor).push({
         id: `att-${crypto.randomUUID()}`,
         label: path.basename(fsPath),
         type: "file",
@@ -4595,7 +4612,7 @@ export class ChatController implements AcpHost {
           resource: { uri: vscode.Uri.file(fsPath).toString(), text }
         }
       });
-      this.stagedChanged(this.activeId);
+      this.stagedChanged(draftFor);
     } catch (err) {
       this.log(`[attach-file-failed] ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -4603,7 +4620,7 @@ export class ChatController implements AcpHost {
 
   // A dropped folder attaches as a listing of what it contains, so the agent
   // knows the shape of it and can read whichever files it needs.
-  private async addDirectory(dirPath: string): Promise<void> {
+  private async addDirectory(dirPath: string, draftFor: string | undefined): Promise<void> {
     const entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
     const lines = entries
       .filter((e) => !e.name.startsWith("."))
@@ -4611,13 +4628,13 @@ export class ChatController implements AcpHost {
       .map((e) => (e.isDirectory() ? `${e.name}/` : e.name))
       .sort();
     const label = path.basename(dirPath) || dirPath;
-    this.stagedFor(this.activeId).push({
+    this.stagedFor(draftFor).push({
       id: `att-${crypto.randomUUID()}`,
       label,
       type: "directory",
       block: { type: "text", text: `Folder ${dirPath} contains:\n\n${lines.join("\n")}` }
     });
-    this.stagedChanged(this.activeId);
+    this.stagedChanged(draftFor);
   }
 
   // A folder dropped from outside VS Code. An OS drag carries no filesystem path,
@@ -4753,7 +4770,13 @@ export class ChatController implements AcpHost {
   }
 
   async attachUri(uri: vscode.Uri): Promise<void> {
+    // The page starts listening before it restores the last chat. Attaching any earlier leaves the file in the new chat box.
+    if (!this.webviewReady) await this.whenReady();
+    if (this.webviewStartup) await this.webviewStartup;
+    if (this.closed) return;
+    const draftFor = this.activeId;
     await this.addFile(uri.fsPath);
+    if (!this.closed && this.activeId === draftFor) this.post({ type: "focusInput" });
   }
 
   // Put text in the composer, focused and ready to send. Whatever the user has
@@ -5522,7 +5545,9 @@ export class ChatController implements AcpHost {
   // What a queued message finally sends: the context it was queued with, then
   // whatever is attached to it, then the message itself.
   private messageBlocks(q: { text: string; implicit: ContentBlock[]; attachments: Staged[] }): ContentBlock[] {
-    return [...q.implicit, ...q.attachments.map((a) => a.block), { type: "text", text: q.text }];
+    // A queue edit can add or remove a file after the implicit link was captured.
+    const implicit = q.implicit.filter((b) => b.type !== "resource_link" || !this.hasAttachedFile(q.attachments, b.uri));
+    return [...implicit, ...q.attachments.map((a) => a.block), { type: "text", text: q.text }];
   }
 
   // Drop image blocks a model that cannot read them would choke on, and say so in
