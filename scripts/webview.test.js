@@ -2813,6 +2813,7 @@ test("editing a queued message hands its attachments back to the composer", asyn
   h.post({ type: "clear" });
   h.post({ type: "sessionReady", sessionId: "A" });
   h.post({ type: "busy", value: true });
+  h.post({ type: "implicitContext", file: { path: "/w/current.ts", name: "current.ts" }, enabled: true });
   h.post({ type: "queued", items: [{ id: "q-1", text: "look at this", attachments: [{ label: "token.ts", type: "file" }] }] });
   await h.settle(20);
 
@@ -2826,7 +2827,8 @@ test("editing a queued message hands its attachments back to the composer", asyn
   // pills, and the message keeps its own, so its row still says what it carries.
   h.post({ type: "attachments", items: [{ id: "a1", label: "token.ts", type: "file" }] });
   await h.settle(10);
-  assert.strictEqual(h.document.getElementById("attachments").querySelectorAll(".chip").length, 1);
+  const tray = h.document.getElementById("attachments");
+  assert.strictEqual(tray.textContent, "token.ts", "a queued edit does not pick up the live editor");
   assert.strictEqual(
     h.thread().querySelectorAll(".queued-item .chat-attached-context-attachment").length,
     1,
@@ -2842,6 +2844,7 @@ test("editing a queued message hands its attachments back to the composer", asyn
     h.posted.some((m) => m.type === "editQueued" && m.id === "q-1" && m.text === "look at this, closely"),
     "committing the edit updates the message in place"
   );
+  assert.strictEqual(tray.querySelector(".implicit").textContent, "current.ts");
   assert.strictEqual(h.errors().length, 0);
 });
 
@@ -8212,5 +8215,55 @@ for (const replayed of [false, true]) {
     assert.strictEqual(h.errors().length, 0);
   });
 }
+
+test("disabling implicit context collapses the empty tray without leaving a ghost chip", () => {
+  const h = createHarness();
+  h.post({ type: "ready" });
+  h.post({ type: "body", body: "thread" });
+  const tray = h.document.getElementById("attachments");
+  const file = { path: "/w/kernel.py", name: "kernel.py", line1: 10, line2: 20 };
+  h.post({ type: "implicitContext", file, enabled: true });
+
+  assert.ok(!tray.classList.contains("hidden"));
+  const pill = tray.querySelector(".chip.implicit");
+  assert.strictEqual(pill.querySelector(".chip-label").textContent, "kernel.py:10-20");
+  pill.focus();
+  pill.querySelector(".chip-x").click();
+  assert.deepStrictEqual(h.posted.filter((m) => m.type === "setImplicit"), [
+    { type: "setImplicit", enabled: false }
+  ]);
+  h.post({ type: "implicitContext", file, enabled: false });
+  assert.strictEqual(tray.childElementCount, 0);
+  assert.ok(tray.classList.contains("hidden"));
+  assert.strictEqual(h.document.activeElement, h.document.getElementById("input"));
+  assert.strictEqual(h.errors().length, 0);
+});
+
+test("implicit context updates preserve manual attachments and keyboard focus", () => {
+  const h = createHarness();
+  const tray = h.document.getElementById("attachments");
+  const file = { path: "/w/file.ts", name: "file.ts" };
+  const items = [{ id: "a1", type: "file", label: "notes.md" }, { id: "a2", type: "file", label: "extra.md" }];
+  h.post({ type: "attachments", items });
+  const notes = tray.firstElementChild;
+  notes.focus();
+  h.post({ type: "implicitContext", file, enabled: true });
+  h.post({ type: "implicitContext", file: { ...file, line1: 5 }, enabled: true });
+  assert.strictEqual(h.document.activeElement, notes);
+  const pill = tray.querySelector(".implicit");
+  assert.strictEqual(pill.textContent, "file.ts:5");
+  pill.focus();
+  pill.dispatchEvent(new h.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  assert.ok(h.posted.some((m) => m.type === "setImplicit" && !m.enabled));
+  h.post({ type: "implicitContext", file: null, enabled: false });
+  assert.ok(!tray.classList.contains("hidden"));
+  assert.strictEqual(tray.firstElementChild, notes);
+  assert.strictEqual(h.document.activeElement, notes);
+  notes.dispatchEvent(new h.window.KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  assert.ok(h.posted.some((m) => m.type === "removeAttachment" && m.id === "a1"));
+  h.post({ type: "attachments", items: items.slice(1) });
+  assert.strictEqual(h.document.activeElement.dataset.id, "a2");
+  assert.strictEqual(h.errors().length, 0);
+});
 
 });

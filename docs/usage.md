@@ -10,7 +10,7 @@ Devin can use the active file, your selected code and diagnostics reported by VS
 - Type `@` to attach a file or symbol from your workspace.
 - Right click selected code and choose **Devin: Explain This**.
 - Right click an editor and choose **Devin: Fix Problems Here** to include the diagnostics reported for that file.
-- Right click a file and choose **Devin: Add File to Chat**.
+- Right click a file in the Explorer or its editor tab and choose **Devin: Add File to Chat**. You can also right click inside the editor when no text is selected. This works even when `devin.implicitContext.enabled` is off.
 - Drag files, folders or images onto the chat. Hold Shift while dragging from the VS Code Explorer or an editor tab.
 - Paste an image directly into the composer.
 

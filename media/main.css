@@ -1666,19 +1666,9 @@ body.vscode-high-contrast-light .queued-bubble { border: 1px dotted var(--vscode
   flex: 0 0 auto;
 }
 
-/* Implicit "current file" pill: toggle sits first; when disabled the border is
-   dashed and the label italic/dim (VS Code's .implicit.disabled). */
+/* Implicit "current file" pill: dismiss button sits first. */
 .chip.implicit {
   padding-left: 2px;
-}
-
-.chip.implicit.disabled {
-  border-style: dashed;
-}
-
-.chip.implicit.disabled .chip-label {
-  font-style: italic;
-  opacity: 0.7;
 }
 
 .chip-x {

@@ -7999,9 +7999,6 @@ import { createWorkingMark } from "./workingMark.js";
 
   // --- Attachments + implicit context -------------------------------------
 
-  let lastAttachments = [];
-  // The active-editor "current file" that VS Code shows as an implicit context
-  // pill: { path, name, line1?, line2?, enabled } or null.
   let implicit = null;
 
   // Best-effort file-type codicon by extension. A webview cannot reach VS Code's
@@ -8022,9 +8019,27 @@ import { createWorkingMark } from "./workingMark.js";
     return FILE_ICONS[ext] || "codicon-file";
   }
 
-  function renderAttachments(items) {
-    lastAttachments = Array.isArray(items) ? items : [];
-    renderComposerContext();
+  function renderAttachments(items = []) {
+    const existing = new Map([...el.attachments.querySelectorAll(".chip[data-id]")].map((chip) => [chip.dataset.id, chip]));
+    const chips = items.map((item) => {
+      const chip = existing.get(item.id) || attachmentChip(item);
+      existing.delete(item.id);
+      return chip;
+    });
+    for (const chip of existing.values()) removeChip(chip);
+    let next = el.attachments.querySelector(".chip[data-id]");
+    for (const chip of chips) {
+      if (chip === next) next = chip.nextElementSibling;
+      else el.attachments.insertBefore(chip, next);
+    }
+    el.attachments.classList.toggle("hidden", !el.attachments.childElementCount);
+  }
+
+  function removeChip(chip) {
+    if (chip.contains(document.activeElement)) {
+      (chip.nextElementSibling || chip.previousElementSibling || el.input).focus();
+    }
+    chip.remove();
   }
 
   // --- Queued messages (sent after the current turn finishes) --------------
@@ -8267,6 +8282,7 @@ import { createWorkingMark } from "./workingMark.js";
   function startQueuedEdit(q) {
     if (editingTurn) cancelInputEditing();
     editingQueuedId = q.id;
+    renderImplicitContext();
     // Tell the host which message we are editing: the queue keeps draining past
     // it, but holds when this one reaches the head until we commit or cancel.
     vscode.postMessage({ type: "queueEditing", id: q.id });
@@ -8293,6 +8309,7 @@ import { createWorkingMark } from "./workingMark.js";
   function clearQueuedEditState() {
     if (!editingQueuedId) return;
     editingQueuedId = null;
+    renderImplicitContext();
     el.inputBox.classList.remove("editing-request");
     removeEditingBanner();
     markQueuedEditing();
@@ -8312,17 +8329,6 @@ import { createWorkingMark } from "./workingMark.js";
   function cancelQueuedEdit() {
     if (!editingQueuedId) return;
     finishQueuedEdit();
-  }
-
-  // Renders the implicit "current file" pill (first) followed by the explicit
-  // attachment pills, into the shared #attachments row.
-  function renderComposerContext() {
-    el.attachments.innerHTML = "";
-    const hasImplicit = !!(implicit && implicit.path);
-    if (!hasImplicit && lastAttachments.length === 0) { el.attachments.classList.add("hidden"); return; }
-    el.attachments.classList.remove("hidden");
-    if (hasImplicit) el.attachments.appendChild(implicitChip(implicit));
-    lastAttachments.forEach((a) => el.attachments.appendChild(attachmentChip(a)));
   }
 
   function attachmentChip(a) {
@@ -8362,36 +8368,44 @@ import { createWorkingMark } from "./workingMark.js";
     return chip;
   }
 
-  function implicitChip(ic) {
+  function implicitChip() {
     const chip = document.createElement("span");
-    chip.className = "chip implicit" + (ic.enabled ? "" : " disabled");
+    chip.className = "chip implicit";
     chip.tabIndex = 0;
     chip.setAttribute("role", "button");
-    chip.title = ic.path;
-    // VS Code renders the toggle (x when enabled, + when disabled) before the
-    // label. Clicking it includes/excludes the current file.
-    const toggle = document.createElement("button");
-    toggle.className = "chip-x";
-    toggle.tabIndex = -1;
-    toggle.title = ic.enabled ? "Don't include the current file" : "Include the current file";
-    toggle.innerHTML = '<i class="codicon ' + (ic.enabled ? "codicon-close" : "codicon-add") + '"></i>';
-    toggle.addEventListener("click", (e) => { e.stopPropagation(); vscode.postMessage({ type: "setImplicit", enabled: !ic.enabled }); });
+    const dismiss = document.createElement("button");
+    dismiss.className = "chip-x";
+    dismiss.tabIndex = -1;
+    dismiss.title = "Exclude the current file from this message";
+    dismiss.innerHTML = '<i class="codicon codicon-close"></i>';
+    dismiss.addEventListener("click", (e) => { e.stopPropagation(); vscode.postMessage({ type: "setImplicit", enabled: false }); });
     const icon = document.createElement("i");
-    icon.className = "codicon " + fileIconFor(ic.name);
     icon.setAttribute("aria-hidden", "true");
     const label = document.createElement("span");
     label.className = "chip-label";
-    const range = ic.line1 ? ":" + ic.line1 + (ic.line2 && ic.line2 !== ic.line1 ? "-" + ic.line2 : "") : "";
-    label.textContent = ic.name + range;
-    chip.appendChild(toggle);
-    chip.appendChild(icon);
-    chip.appendChild(label);
+    chip.append(dismiss, icon, label);
     chip.addEventListener("keydown", (e) => onChipKey(e, chip));
-    return chip;
+    return { chip, icon, label };
   }
 
-  // Arrow keys move focus between pills; Delete/Backspace removes the focused
-  // one (or disables the implicit pill).
+  // Only the first pill follows the editor. A queued edit keeps its original context.
+  const currentFile = implicitChip();
+  function renderImplicitContext() {
+    const { chip, icon, label } = currentFile;
+    const ic = implicit;
+    if (!ic || editingQueuedId) {
+      if (chip.parentNode) removeChip(chip);
+    } else {
+      chip.title = ic.path;
+      icon.className = "codicon " + fileIconFor(ic.name);
+      const range = ic.line1 ? ":" + ic.line1 + (ic.line2 && ic.line2 !== ic.line1 ? "-" + ic.line2 : "") : "";
+      label.textContent = ic.name + range;
+      if (!chip.parentNode) el.attachments.prepend(chip);
+    }
+    el.attachments.classList.toggle("hidden", !el.attachments.childElementCount);
+  }
+
+  // Arrow keys move focus between pills. Delete and Backspace dismiss the focused one.
   function onChipKey(e, chip) {
     const chips = [...el.attachments.querySelectorAll(".chip")];
     const i = chips.indexOf(chip);
@@ -8399,10 +8413,7 @@ import { createWorkingMark } from "./workingMark.js";
     else if (e.key === "ArrowLeft") { e.preventDefault(); (chips[i - 1] || chips[chips.length - 1]).focus(); }
     else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      const next = chips[i + 1] || chips[i - 1];
-      if (chip.classList.contains("implicit")) vscode.postMessage({ type: "setImplicit", enabled: false });
-      else if (chip.dataset.id) vscode.postMessage({ type: "removeAttachment", id: chip.dataset.id });
-      if (next) next.focus();
+      chip.querySelector(".chip-x").click();
     }
   }
 
@@ -10296,8 +10307,8 @@ import { createWorkingMark } from "./workingMark.js";
       case "sessionEnded": renderSessionEnded(); break;
       case "flushState": flushState(); break;
       case "implicitContext":
-        implicit = m.file ? { path: m.file.path, name: m.file.name, line1: m.file.line1, line2: m.file.line2, enabled: m.enabled !== false } : null;
-        renderComposerContext();
+        implicit = m.enabled !== false && m.file?.path ? m.file : null;
+        renderImplicitContext();
         break;
       case "permission": showPermission(m); break;
       case "elicitation": showElicitation(m); break;
