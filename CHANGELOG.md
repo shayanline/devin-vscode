@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.18.1] - 2027-01-02
+
+### Highlights
+- Keep effort and Fast choices available after session updates.
+- Restore effort controls when the composer has enough space.
+
 ## [0.18.0] - 2027-01-01
 
 ### Highlights
